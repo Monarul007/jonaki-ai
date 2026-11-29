@@ -58,7 +58,7 @@ class AgentLoop(
     try {
       var input: HInput = user
       var steps = 0
-      var calls = 0
+      var toolCallCount = 0
       var fixes = 0
       var answer = ""
       var hidden = false // a fix round streams off-screen and replaces the answer when it is better
@@ -68,24 +68,35 @@ class AgentLoop(
         val reply = s.send(input) { piece -> if (!hidden) events.text(piece) }
         events.trace("STEP $steps", "text=${reply.text.length}ch calls=${reply.toolCalls.map { "${it.name}(${it.args})" }} tokens=${s.tokensUsed}")
 
-        if (reply.toolCalls.isNotEmpty() && steps < maxSteps) {
+        // Native tool calls are the path. When the runtime reports none, the model may still have
+        // written a call as text (it imitates the shape it saw in a tool result). Reading that back
+        // is the difference between the tool being used and the turn silently having no tools —
+        // measured on E4B: a turn that asked for `calculate` in prose answered nothing at all.
+        val calls = reply.toolCalls.ifEmpty {
+          TextProtocol.calls(reply.text, offered.map { it.name }.toSet()).also {
+            if (it.isNotEmpty()) events.trace("TEXT", "recovered ${it.size} call(s) from the reply text")
+          }
+        }
+        val text = if (calls.isEmpty()) reply.text else TextProtocol.strip(reply.text)
+
+        if (calls.isNotEmpty() && steps < maxSteps) {
           // The model chose tools. Whatever it said around the call is not the answer.
-          if (!hidden && reply.text.isNotBlank()) events.replaceText(answer)
-          val results = reply.toolCalls.map { call ->
-            calls++
+          if (!hidden && text.isNotBlank()) events.replaceText(answer)
+          val results = calls.map { call ->
+            toolCallCount++
             call.name to runTool(call, ctx, events)
           }
           input = HInput.ToolResults(results)
           continue
         }
-        if (reply.toolCalls.isNotEmpty()) {
+        if (calls.isNotEmpty()) {
           // Out of steps while still calling tools: one last turn without them.
           events.trace("LIMIT", "max steps reached; asking for the answer")
           input = HInput.Note("Stop using tools now. Answer my question with what you already have.")
           if (steps < maxSteps + 1) continue
         }
 
-        val candidate = reply.text.trim()
+        val candidate = text.trim()
         if (hidden) {
           // A fix must not throw away most of a good answer: a much shorter rewrite is a refusal or a
           // truncation, not a fix. (The old path compared against a blanked screen and accepted it.)
@@ -110,7 +121,7 @@ class AgentLoop(
         }
         if (problem != null) events.trace("HOOK", "still failing after $fixes fixes: $problem")
         events.status(null)
-        return Outcome(answer, steps, calls, fixes, stoppedAtLimit = steps > maxSteps)
+        return Outcome(answer, steps, toolCallCount, fixes, stoppedAtLimit = steps > maxSteps)
       }
     } finally {
       session = null

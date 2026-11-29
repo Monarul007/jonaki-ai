@@ -25,6 +25,8 @@ object PromptBuilder {
     pageText: Boolean = false,
     /** True when a picture is attached and the model must use its own eyes on it. */
     hasPhoto: Boolean = false,
+    /** A digest of earlier turns that no longer fit in the window; "" when nothing was cut. */
+    digest: String = "",
   ): String = buildString {
     append(GemmaEngine.SYSTEM).append("\n\n")
     append("How you work: you can call tools, and you decide when. ")
@@ -51,6 +53,12 @@ object PromptBuilder {
       append("\n\nWhat you know about this student (they told you earlier):\n")
       memory.forEach { append("- ").append(it).append("\n") }
     }
+    // The start of a long chat, summarised instead of lost. Labelled as earlier context so the model
+    // does not treat the digest as the current question.
+    if (digest.isNotBlank()) {
+      append("\n\nEarlier in this conversation (a digest; newer turns follow as messages):\n")
+      append(digest.trim()).append("\n")
+    }
   }
 }
 
@@ -70,26 +78,86 @@ object ContextManager {
     return (text.length / (4.0 - 2.0 * bn)).toInt() + 1
   }
 
-  fun history(lines: List<ChatLine>, windowTokens: Int): List<HMessage> {
+  /** What fits, and what had to go. [dropped] is oldest-first, which is the order a digest reads in. */
+  data class Split(val kept: List<ChatLine>, val dropped: List<ChatLine>)
+
+  /**
+   * Chooses the turns that fit in [HISTORY_SHARE] of the window, newest first. Everything older that
+   * would have been cut is returned as [dropped] so the caller can summarise it instead of losing it
+   * — silently dropping the start of a conversation is how a follow-up like "now update it" stops
+   * making sense.
+   */
+  fun split(lines: List<ChatLine>, windowTokens: Int): Split {
     val budget = (windowTokens * HISTORY_SHARE).toInt()
     val usable = lines.filter { it.done && it.error == null && it.text.isNotBlank() }
-    val picked = ArrayDeque<HMessage>()
+    // Walk backwards adding turns until the budget is gone; the index where that happened is the
+    // cut point, and everything before it is what gets summarised.
+    var firstKept = usable.size
     var used = 0
-    for (line in usable.asReversed()) {
-      val text = if (line.who == Who.USER) line.display.ifBlank { line.text }.take(1200) else clean(line.text).take(2400)
-      val cost = tokens(text)
+    for (i in usable.indices.reversed()) {
+      val cost = tokens(forModel(usable[i]))
       if (used + cost > budget) break
       used += cost
-      picked.addFirst(HMessage(if (line.who == Who.USER) HMessage.Role.USER else HMessage.Role.MODEL, text))
+      firstKept = i
     }
-    // A history must start with the user, or the chat template is malformed.
-    while (picked.isNotEmpty() && picked.first().role != HMessage.Role.USER) picked.removeFirst()
-    return picked.toList()
+    // A history must start with the user, or the chat template is malformed: step forward past any
+    // answer that would be first.
+    while (firstKept < usable.size && usable[firstKept].who != Who.USER) firstKept++
+    return Split(kept = usable.subList(firstKept, usable.size), dropped = usable.subList(0, firstKept))
   }
+
+  fun history(lines: List<ChatLine>, windowTokens: Int): List<HMessage> = historyOf(split(lines, windowTokens).kept)
+
+  /** Converts already-chosen turns to messages. */
+  fun historyOf(lines: List<ChatLine>): List<HMessage> = lines.map {
+    HMessage(if (it.who == Who.USER) HMessage.Role.USER else HMessage.Role.MODEL, forModel(it))
+  }
+
+  /** One turn as the model should see it: the user's own words, the finished answer, no UI furniture. */
+  fun forModel(line: ChatLine): String =
+    if (line.who == Who.USER) line.display.ifBlank { line.text }.take(1200)
+    else clean(line.text).take(2400)
 
   /** Drops the follow-up line and picture markers from a stored answer: UI furniture, not content. */
   private fun clean(text: String) = text.lines().filterNot { it.trimStart().startsWith("NEXT:") }
     .joinToString("\n").replace(Regex("""\[FIGURE:[^\]]*]"""), "").trim()
+}
+
+/**
+ * The digest of turns that were compacted out of the window, cached so the summarising call is not
+ * paid on every turn. Keyed on the model, how many turns were dropped, and the first and last of
+ * them: if the same prefix is compacted again the answer is reused, and once the conversation moves
+ * on the key changes and the digest is rebuilt.
+ */
+object Digest {
+  data class Key(val model: String, val count: Int, val first: String, val last: String)
+
+  private var key: Key? = null
+  private var text: String = ""
+
+  fun get(k: Key): String? = if (k == key) text else null
+
+  fun put(k: Key, value: String) { key = k; text = value }
+
+  fun clear() { key = null; text = "" }
+
+  /**
+   * The instruction for the summarising sub-agent. It keeps what a follow-up turns on — names,
+   * numbers, file or chapter names, decisions and what was asked — and drops small talk. Asking for
+   * "a summary" without that list produced paragraphs of prose that cost more tokens than the turns
+   * they replaced.
+   */
+  fun prompt(dropped: List<ChatLine>): String = buildString {
+    append("Below is the start of a conversation between me and you. Write a compact digest of it ")
+    append("for your own later use. Keep: every name, number, date, formula, book or chapter and ")
+    append("the exact question I asked each time, plus any decision we reached. Drop greetings and ")
+    append("small talk. Write 3-6 short lines, no preamble.\n\n")
+    for (l in dropped.takeLast(12)) {
+      append(if (l.who == Who.USER) "Me: " else "You: ")
+      append(ContextManager.forModel(l).replace("\n", " ").take(500))
+      append("\n")
+    }
+  }
 }
 
 /**

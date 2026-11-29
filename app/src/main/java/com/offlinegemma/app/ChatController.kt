@@ -708,11 +708,44 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         }
       } else null,
     )
+    // Older turns that no longer fit are summarised, not dropped. A follow-up like "now update it"
+    // depends on what was said at the start, and silently cutting that start is what made those
+    // follow-ups answer as if the conversation had begun just now.
+    val window = gemma.maxTokens
+    val split = com.offlinegemma.app.harness.ContextManager.split(target.lines.dropLast(2), window)
+    var digest = ""
+    if (split.dropped.isNotEmpty()) {
+      val key = com.offlinegemma.app.harness.Digest.Key(
+        model = gemma.model.name,
+        count = split.dropped.size,
+        first = com.offlinegemma.app.harness.ContextManager.forModel(split.dropped.first()).take(80),
+        last = com.offlinegemma.app.harness.ContextManager.forModel(split.dropped.last()).take(80),
+      )
+      digest = com.offlinegemma.app.harness.Digest.get(key) ?: run {
+        status = "Summing up the earlier part of this chat…"
+        val made = runCatching {
+          subAgent(
+            "compact",
+            "You write compact digests of conversations for your own later use.",
+            com.offlinegemma.app.harness.Digest.prompt(split.dropped),
+            maxOutputChars = 900,
+          )
+        }.getOrDefault("")
+        status = null
+        made.also { if (it.isNotBlank()) com.offlinegemma.app.harness.Digest.put(key, it) }
+      }
+      AgentTrace.note(
+        "COMPACT",
+        "${split.dropped.size} earlier turn(s) summarised to ${digest.length}ch" +
+          if (digest.isBlank()) " (summary failed; continuing without it)" else "",
+      )
+    }
     val system = com.offlinegemma.app.harness.PromptBuilder.build(
       if (voice) com.offlinegemma.app.harness.PromptBuilder.Mode.VOICE else com.offlinegemma.app.harness.PromptBuilder.Mode.CHAT,
       bengali, online, prefs.webSearch, gemma.canSee, com.offlinegemma.app.harness.Memory.facts(app),
       pageText = ocrText.isNotBlank(),
       hasPhoto = images.isNotEmpty(),
+      digest = digest,
     )
     val userText = buildString {
       append(modelText)
@@ -767,7 +800,6 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       override suspend fun status(text: String?) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { status = text }
       override fun trace(kind: String, detail: String) = AgentTrace.note(kind, detail)
     }
-    val window = gemma.maxTokens
     val outcome = gemma.withEngine { engine ->
       val loop = com.offlinegemma.app.harness.AgentLoop(
         com.offlinegemma.app.harness.LiteRtModel(engine, window),
@@ -778,7 +810,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       try {
         loop.run(
           system,
-          com.offlinegemma.app.harness.ContextManager.history(target.lines.dropLast(2), window),
+          com.offlinegemma.app.harness.ContextManager.historyOf(split.kept),
           com.offlinegemma.app.harness.HInput.User(userText, images, audio),
           ctx, precise = false, events = events,
         )
