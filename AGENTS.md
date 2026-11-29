@@ -98,11 +98,33 @@ Claude Code's loop on the phone. The AI decides each step; the app only guards.
 | Tools | `CoreTools.kt` | study_search, web_search (reads top 2 pages), web_fetch, calculate, run_code, read_page (OCR lines), read_document (full text), todo_write, memory_update. Tools never throw: failures are results the model reads. |
 | Hooks | `Hooks.kt` | OfflineGuard, DuplicateGuard, ResultBudget (PreTool/PostTool); EmptyAnswer, MathHook (MathCheck), CitationHook ([n] must exist), LanguageHook (Bengali question → Bengali answer) (Stop). Structure only — no subject words. |
 | Sources | `ToolKit.kt` `SourceBook` | One numbering per turn; [n] always links to the page read as [n]. |
-| Prompt, context, memory | `Context.kt` | `PromptBuilder` (identity + tool guidance + date/online/language/voice + memory), `ContextManager` (history = user's words + answers, newest first, ≤ 40% of the window), `Memory` (`files/memory.md`, shown in Settings). |
-| Bridge | `ChatController.runHarnessTurn` | Streams to screen + speaker, tool chips, sources, plan chip; `resumeModel()` after. Code-test turns still use the old path. |
+| Prompt, context, memory | `Context.kt` | `PromptBuilder` (identity + tool guidance + date/online/language/voice + memory + digest), `ContextManager.split` (newest turns to ≤ 40% of the window, and **what it cut**), `Digest` (cached summary of the cut turns), `Memory` (`files/memory.md`, shown in Settings). |
+| Side jobs | `SubAgent.kt` | Short jobs (a plan, a verdict, a compaction digest): own role, own budget, **no tools**, serial behind a mutex, and it always restores the caller's chat in a `finally` — even when the job throws. |
+| Text protocol | `TextProtocol.kt` | Fallback when the runtime reports no native call: a `<tool_call>{"name":…,"arguments":{…}}</tool_call>` written as text is executed. Any offered tool name; argument lists stay lists; markup stripped from the answer. |
+| Bridge | `ChatController.runHarnessTurn` | Streams to screen + speaker, tool chips, sources, checklist; `resumeModel()` after. Code-test turns still use the old path. |
 
-Bench: `JONAKI_HARNESS=1 python -I evals/run_evals.py …` (0 = old pipeline). Trace: `adb logcat -s AgentStep` (OPEN / STEP n / TOOL / HOOK / FIX / LIMIT).
-Phase-0 spike (`harness/HarnessSpike.kt`, `--ez harness_spike true`): native calls correct for calculate / study_search (Bengali) / web_search, none for a poem; `Conversation.clone()` isolated; `ResponseFormat.json` needs `enableResponseFormat = true`.
+Bench: `JONAKI_HARNESS=1 python -I evals/run_evals.py …` (0 = old pipeline); `JONAKI_OCR=0` benches the
+model's own vision with no text reading. Trace: `adb logcat -s AgentStep` (OPEN / STEP n / TOOL / HOOK /
+FIX / LIMIT / TEXT / COMPACT / SUBAGENT).
+
+Phase-0 findings (the spike was deleted once these were known): native tool calls are correct for
+calculate / study_search (Bengali) / web_search and absent for a poem; `Conversation.clone()` is
+isolated but doubles KV memory, so it is not used; `ResponseFormat.json` needs `enableResponseFormat = true`.
+
+### Things that cost a session to learn
+
+- **Vision is capped at ~2500 patches** (a 2208×2800 page arrives as 672×864). Bengali script, Bengali
+  digits and `²³⁵U` read fine at that size; a dense multiple-choice option grid can be missed. So a photo
+  goes to the model first and `read_page` runs Tesseract **on demand** (once per turn) when the model
+  asks. OCR on every turn cost ~1300 prompt characters and made the prefill fail on this GPU.
+- **A 574×280 test page proves nothing about vision.** The engine upscales it to 1104×528; use the
+  2208×2800 `evals/pages/bn_exam_hires.png` instead.
+- **`MAX_OUTPUT` in tokens is not a character budget.** 2048 tokens of Bengali with LaTeX is only ~260
+  visible characters, which looked like a short answer but was a truncation. The ceiling is half the
+  model's window now.
+- **Android's regex engine is stricter than the JVM's.** `\{.*?}` + `DOT_MATCHES_ALL` compiled in unit
+  tests and threw `PatternSyntaxException` on device at class-init, failing every turn with a bare class
+  name. Use `[\s\S]*?`. Unit tests cannot catch this — check the class on the phone.
 
 ---
 

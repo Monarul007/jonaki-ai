@@ -25,14 +25,29 @@ For: the next agent (CommandCode), continuing with full context. Written 2026-11
 
 ## Remaining (in order)
 
+> **Updated 2026-11-29.** The harness is merged into `main` and pushed, along with the work below.
+> Items 3 and 4 and most of 5 are done; **item 1 (the 68-case bench) is still the gate** for item 6.
+
 1. **Bench old vs new on all 68 cases** (`evals/cases.json` + `exam_cases.json`): `JONAKI_HARNESS=0` then `=1`, from `mobile-exam`: `python -I evals/run_evals.py`. Read every answer in `evals/results/<ts>/report.md` by hand (word-list scores are rough; e.g. `ntrca_prithibi_synonym` was marked PASS with a wrong answer). Old-path emulator baseline before the fixes: 34/68, `evals/results/20261129-1353` (local only, gitignored). Switch rule: harness pass rate ≥ old and median time ≤ old +20%. Expect ~1.5–3 min per question on the emulator (CPU only) — run in the background, one case set at a time.
 2. **Fix what the bench shows** in the harness (prompt guidance in `PromptBuilder`, tool descriptions in `CoreTools`, hooks). Keep the AI deciding; do not add routing regex.
-3. **Phase 4 — sub-agents:** a `SubAgent` helper that runs side jobs (figure check, page research, Explain button `ChatController.explain`, exam `ExamController.explain`, a compaction summary) serially and always restores the chat. Do NOT keep two conversations alive by default: `clone()` works but doubles KV memory and risks 4 GB phones (OPPO CPH2895). Optional: clone only when `ModelInfo.totalRamBytes ≥ 8 GB`.
-4. **Phase 5 — checklist UI:** `todo_write` results currently show as a `ToolUse("plan", …)` chip. Add a live checklist under the answer in `AnswerView.kt` (keep the premium-UI styling from `ui/Desk.kt`).
-5. **Harness gaps:** text-protocol fallback when native calls fail (reuse `Tools.parseCalls`); code-test turns still use the old path (`prefs.harness && !testCode`); thinking mode not wired; compaction = truncation only (no summary yet); `ResponseFormat.json` not yet used for verdicts; delete `HarnessSpike.kt` and its `MainActivity` hook before release.
+3. ~~**Phase 4 — sub-agents**~~ **Done** (`harness/SubAgent.kt`): serial, own role, no tools, restores the chat in a `finally`. The planner and the arithmetic verdict run through it; `ChatController.subAgent(name, role, prompt, restore)` is the entry point.
+4. ~~**Phase 5 — checklist UI**~~ **Done** (`AnswerView.Checklist`): reads the `todo_write` row, ticks live mid-turn, styled with `ui/Desk.kt`. The chip name moved from `plan` to `todo_write` so it cannot collide with the old pipeline's decision chip.
+5. ~~**Harness gaps**~~ **Partly done**: text-protocol fallback (`TextProtocol.kt`) and summary-based compaction (`ContextManager.split` + `Digest`) are in, and `HarnessSpike.kt` is deleted. **Still open:** code-test turns still use the old path (`prefs.harness && !testCode`); thinking mode not wired; `ResponseFormat.json` not used for verdicts.
 6. **Switch default** (`Settings.harness` default true), remove the old pipeline from `ChatController.runAnswer`, `Rules.kt` heuristics, dead code (unreachable verifier block, `NOT_CITED`, `pureSum`, `Tutor.NO_BACKSOLVE`, `Adjudicator.contradicts`).
-7. **Merge `feature/agent-harness` → `main` and push** (user wants work on `main`; ask before merging if the bench is not done).
+7. **Merge and push** — `main` is already the branch of record; keep it that way.
 8. Other problems found but not fixed (old path, lower priority): OCR fallback text lacks `[Line N]` tags (`Ocr.kt` ~96/129); ASR + Gemma fallback run on the main thread (`ChatController.transcribeFirst`); figure fallback `oneShot` runs even offline; `keepBengali` strips legitimate CJK/Arabic; `TEACH_RX` is English-only; documents capped at 5,000 chars in the old path; `JsRunner.runnable` misses `while(1)`.
+9. **New (2026-11-29):** `earlySearch` (commit `f249bcb`) fires for any message ≥12 chars *before* the planner decides, so a maths question still does a wasted web search and `gp_math_percent` fails "searched when it should not" on the old path. Confirmed pre-existing, not introduced by the harness work.
+
+## Done since this handoff (2026-11-29)
+
+- `9ea7431` — photo goes to the model's own eyes; Tesseract runs only when the phone has no image
+  backend or when the model asks via `read_page` (on demand, cached for the turn). Fixed the answer
+  truncation: `MAX_OUTPUT` was 2048 tokens ≈ 260 Bengali characters. Added a real 2208×2800 Bengali
+  page and four cases to the bench, plus `JONAKI_OCR=0`.
+- `6d8ce1e` — `SubAgent` + `SubAgentTest`.
+- `159c78c` — checklist UI, `todo_write` parser fix (JSON array vs lines), `HarnessSpike` deleted.
+- `ecd5cd0` — text-protocol fallback, summary-based compaction.
+
 
 ## Environment and gotchas
 
