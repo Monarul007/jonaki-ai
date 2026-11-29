@@ -82,6 +82,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offlinegemma.app.ui.Brand
+import com.offlinegemma.app.ui.Desk
+import com.offlinegemma.app.ui.DeskHero
+import com.offlinegemma.app.ui.FactChip
+import com.offlinegemma.app.ui.FactRow
+import com.offlinegemma.app.ui.HeroEyebrow
+import com.offlinegemma.app.ui.HeroStats
+import com.offlinegemma.app.ui.HeroTitle
+import com.offlinegemma.app.ui.SegmentTabs
 import com.offlinegemma.app.ui.ExtraColors
 import com.offlinegemma.app.ui.LocalExtraColors
 import kotlinx.coroutines.Dispatchers
@@ -465,7 +473,7 @@ private fun PaperCard(p: ExamPaper, bengali: Boolean, onClick: () -> Unit) {
             "${num(p.durationMinutes, bengali)} ${if (bengali) "মিনিট" else "min"}",
             scheme.onSurfaceVariant, scheme.surfaceContainerHigh,
           )
-          if (p.negative > 0) MetaPill("−${num(p.negative, bengali)}", ExamLook.AmberInk, ExamLook.AmberSoft)
+          if (p.negative > 0) MetaPill("−${num(p.negative, bengali)}", Desk.AmberInk, Desk.AmberSoft)
         }
       }
       Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = scheme.onSurfaceVariant)
@@ -669,7 +677,7 @@ private fun ExamBriefScreen(exam: ExamController) {
           Triple(
             if (p.negative > 0) "−${num(p.negative, bengali)}" else num(0, bengali),
             t("প্রতি ভুলে", "Per wrong"),
-            if (p.negative > 0) ExamLook.Amber else Color.White,
+            if (p.negative > 0) Desk.Amber else Color.White,
           ),
         )
       }
@@ -718,7 +726,7 @@ private fun ExamBriefScreen(exam: ExamController) {
 
       if (p.negative > 0) {
         Spacer(Modifier.height(12.dp))
-        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = ExamLook.AmberSoft) {
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Desk.AmberSoft) {
           Text(
             if (bengali) {
               "প্রতিটি ভুল উত্তরে ${num(p.negative, bengali)} নম্বর কাটা যাবে। উত্তর না দিলে কোনও নম্বর কাটা যাবে না।"
@@ -833,7 +841,7 @@ private fun ExamRunnerScreen(exam: ExamController) {
                 )
               },
               label = if (marked) t("চিহ্নিত", "Marked") else t("রিভিউ", "Mark"),
-              tint = if (marked) ExamLook.AmberSoft else scheme.surfaceContainerHigh,
+              tint = if (marked) Desk.AmberSoft else scheme.surfaceContainerHigh,
               onClick = { exam.toggleMark() },
             )
           }
@@ -1345,7 +1353,7 @@ private fun ExamResultScreen(exam: ExamController) {
       val weak = s.bySubject.filter { it.total >= 3 && 100.0 * it.correct / it.total < 50.0 }
       if (weak.isNotEmpty()) {
         Spacer(Modifier.height(12.dp))
-        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = ExamLook.AmberSoft) {
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Desk.AmberSoft) {
           Text(
             if (bengali) {
               "দুর্বল বিষয়: ${weak.joinToString(", ") { it.subject }} — এগুলো আগে পড়ুন।"

@@ -38,6 +38,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinegemma.app.ui.Brand
+import com.offlinegemma.app.ui.Desk
+import com.offlinegemma.app.ui.DeskHero
+import com.offlinegemma.app.ui.FactChip
+import com.offlinegemma.app.ui.FactRow
+import com.offlinegemma.app.ui.HeroEyebrow
+import com.offlinegemma.app.ui.HeroStats
+import com.offlinegemma.app.ui.HeroTitle
+import com.offlinegemma.app.ui.SegmentTabs
 
 private fun digits(s: String, bengali: Boolean): String =
   if (!bengali) s else s.map { if (it in '0'..'9') '০' + (it - '0') else it }.joinToString("")
@@ -97,7 +105,7 @@ internal fun ExamPresetCard(
       FactRow {
         FactChip(digits("${p.total}", bengali) + t(" প্রশ্ন", " questions"))
         FactChip(digits("${p.minutes}", bengali) + t(" মিনিট", " min"))
-        if (p.negative > 0) FactChip("−" + digits(fmt(p.negative), bengali) + t(" / ভুল", " / wrong"), ExamLook.AmberInk, ExamLook.AmberSoft)
+        if (p.negative > 0) FactChip("−" + digits(fmt(p.negative), bengali) + t(" / ভুল", " / wrong"), Desk.AmberInk, Desk.AmberSoft)
       }
       if (p.passPercent > 0) {
         Spacer(Modifier.height(6.dp))
@@ -111,7 +119,7 @@ internal fun ExamPresetCard(
         p.sections.forEachIndexed { i, s ->
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.layout.Box(
-              Modifier.size(8.dp).clip(CircleShape).background(ExamLook.Palette[i % ExamLook.Palette.size]),
+              Modifier.size(8.dp).clip(CircleShape).background(Desk.Palette[i % Desk.Palette.size]),
             )
             Spacer(Modifier.width(8.dp))
             Text(

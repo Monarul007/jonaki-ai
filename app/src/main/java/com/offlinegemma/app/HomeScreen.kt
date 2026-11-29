@@ -78,6 +78,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offlinegemma.app.ui.Brand
+import com.offlinegemma.app.ui.Desk
+import com.offlinegemma.app.ui.DeskCard
+import com.offlinegemma.app.ui.DeskHero
+import com.offlinegemma.app.ui.DeskLabel
+import com.offlinegemma.app.ui.HeroAction
+import com.offlinegemma.app.ui.HeroBody
+import com.offlinegemma.app.ui.HeroEyebrow
+import com.offlinegemma.app.ui.HeroTitle
+import com.offlinegemma.app.ui.IconTile
+import com.offlinegemma.app.ui.Tabular
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -122,7 +132,7 @@ fun HomeScreen(
   Box(Modifier.fillMaxSize()) {
     Column(
       Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-        .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 40.dp),
+        .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 40.dp),
     ) {
       AnimatedVisibility(
         visible = entered,
@@ -136,18 +146,18 @@ fun HomeScreen(
             bengali -> "আজ কী বুঝতে চান? নিচে লিখুন, ছবি তুলুন, বা কথা বলুন।"
             else -> "What would you like to understand? Type below, scan a page, or just talk."
           },
+          loading = loading,
+          bengali = bengali,
+          onTalk = onTalk,
+          onCamera = onCamera,
+          onAttach = onAttach,
         )
       }
 
-      if (loading) {
-        Spacer(Modifier.height(26.dp))
-        LoadingCard(bengali)
-      }
-
       if (!loading && chat.knowledgeReady) {
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
         Row(
-          Modifier.fillMaxWidth().heightIn(min = 28.dp),
+          Modifier.fillMaxWidth().heightIn(min = 28.dp).padding(horizontal = 6.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Icon(
@@ -167,28 +177,30 @@ fun HomeScreen(
       }
 
       if (recent != null) {
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(18.dp))
         ContinueCard(recent, bengali) { onOpenChat(recent.id) }
       }
 
       if (older.isNotEmpty()) {
-        Spacer(Modifier.height(30.dp))
-        SectionHeader(
-          title = if (bengali) "সাম্প্রতিক" else "Recent",
-          action = if (bengali) "সব চ্যাট" else "All chats",
-          onAction = onOpenChats,
-        )
-        Spacer(Modifier.height(2.dp))
-        older.forEachIndexed { i, c ->
-          RecentRow(c) { onOpenChat(c.id) }
-          if (i < older.lastIndex) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        Spacer(Modifier.height(24.dp))
+        DeskLabel(if (bengali) "সাম্প্রতিক" else "Recent") {
+          TextButton(onClick = onOpenChats) { Text(if (bengali) "সব চ্যাট" else "All chats", style = MaterialTheme.typography.labelLarge) }
+        }
+        Spacer(Modifier.height(4.dp))
+        DeskCard(Modifier.fillMaxWidth()) {
+          Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            older.forEachIndexed { i, c ->
+              RecentRow(c) { onOpenChat(c.id) }
+              if (i < older.lastIndex) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+              }
+            }
           }
         }
       }
 
       if (!loading) {
-        Spacer(Modifier.height(30.dp))
+        Spacer(Modifier.height(24.dp))
         StartersSection(
           starters = starters,
           seed = seed,
@@ -196,9 +208,7 @@ fun HomeScreen(
           onShuffle = { seed++ },
           onStarter = onStarter,
         )
-        Spacer(Modifier.height(28.dp))
-        QuickActions(onTalk = onTalk, onCamera = onCamera, onAttach = onAttach, bengali = bengali)
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(24.dp))
         PrivacyNote(bengali)
       }
     }
@@ -243,43 +253,48 @@ fun AuroraBackground() {
 }
 
 @Composable
-private fun Hero(greeting: String, date: String, subtitle: String) {
-  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-    Column(Modifier.weight(1f)) {
-      Text(
-        date.uppercase(),
-        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp),
-        color = MaterialTheme.colorScheme.primary,
-      )
-      Spacer(Modifier.height(10.dp))
-      Text(greeting, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
-      if (subtitle.isNotEmpty()) {
-        Spacer(Modifier.height(8.dp))
-        Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Hero(
+  greeting: String,
+  date: String,
+  subtitle: String,
+  loading: Boolean,
+  bengali: Boolean,
+  onTalk: () -> Unit,
+  onCamera: () -> Unit,
+  onAttach: () -> Unit,
+) {
+  DeskHero {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+      Column(Modifier.weight(1f)) {
+        HeroEyebrow(date)
+        Spacer(Modifier.height(10.dp))
+        HeroTitle(greeting, size = 30)
       }
+      Spacer(Modifier.width(8.dp))
+      BrandMark(60.dp)
     }
-    Spacer(Modifier.width(10.dp))
-    BrandMark(82.dp)
+    if (subtitle.isNotEmpty()) {
+      Spacer(Modifier.height(8.dp))
+      HeroBody(subtitle)
+    }
+    Spacer(Modifier.height(18.dp))
+    if (loading) {
+      LoadingRow(bengali)
+    } else {
+      QuickActions(onTalk = onTalk, onCamera = onCamera, onAttach = onAttach, bengali = bengali)
+    }
   }
 }
 
 @Composable
 private fun ContinueCard(recent: ChatSummary, bengali: Boolean, onClick: () -> Unit) {
   val scheme = MaterialTheme.colorScheme
-  val shape = RoundedCornerShape(24.dp)
-  Surface(
-    onClick = onClick,
-    shape = shape,
-    color = Color.Transparent,
-    modifier = Modifier.fillMaxWidth().clip(shape)
-      .background(Brush.linearGradient(listOf(scheme.primary.copy(alpha = 0.20f), scheme.surfaceContainerLow)))
-      .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), shape),
-  ) {
-    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+  DeskCard(Modifier.fillMaxWidth(), onClick = onClick) {
+    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
       Box(
-        Modifier.size(50.dp).clip(RoundedCornerShape(17.dp)).background(Brand.aurora),
+        Modifier.size(46.dp).clip(Desk.TileShape).background(Brand.aurora),
         contentAlignment = Alignment.Center,
-      ) { Icon(Icons.Rounded.History, null, tint = Color.White, modifier = Modifier.size(25.dp)) }
+      ) { Icon(Icons.Rounded.History, null, tint = Color.White, modifier = Modifier.size(23.dp)) }
       Spacer(Modifier.width(14.dp))
       Column(Modifier.weight(1f)) {
         Text(
@@ -290,7 +305,7 @@ private fun ContinueCard(recent: ChatSummary, bengali: Boolean, onClick: () -> U
         Spacer(Modifier.height(4.dp))
         Text(recent.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(3.dp))
-        Text(relativeTime(recent.updated), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+        Text(relativeTime(recent.updated), style = MaterialTheme.typography.labelSmall.merge(Tabular), color = scheme.onSurfaceVariant)
       }
       Spacer(Modifier.width(10.dp))
       Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -312,7 +327,7 @@ private fun RecentRow(summary: ChatSummary, onClick: () -> Unit) {
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
       Text(summary.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      Text(relativeTime(summary.updated), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(relativeTime(summary.updated), style = MaterialTheme.typography.labelSmall.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Icon(
       Icons.AutoMirrored.Rounded.ArrowForward,
@@ -332,30 +347,29 @@ private fun StartersSection(
   onStarter: (String) -> Unit,
 ) {
   Column {
-    SectionHeader(
-      title = if (bengali) "শুরু করুন" else "Start with",
-      trailing = {
-        IconButton(onClick = onShuffle) {
-          Icon(
-            Icons.Rounded.Refresh,
-            if (bengali) "নতুন আইডিয়া" else "New ideas",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-          )
-        }
-      },
-    )
-    Spacer(Modifier.height(2.dp))
-    AnimatedContent(
-      targetState = seed,
-      transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
-      label = "starters",
-    ) {
-      Column {
-        starters.forEachIndexed { i, starter ->
-          StarterRow(starter, onStarter)
-          if (i < starters.lastIndex) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f))
+    DeskLabel(if (bengali) "শুরু করুন" else "Start with") {
+      IconButton(onClick = onShuffle) {
+        Icon(
+          Icons.Rounded.Refresh,
+          if (bengali) "নতুন আইডিয়া" else "New ideas",
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(20.dp),
+        )
+      }
+    }
+    Spacer(Modifier.height(4.dp))
+    DeskCard(Modifier.fillMaxWidth()) {
+      AnimatedContent(
+        targetState = seed,
+        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+        label = "starters",
+      ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+          starters.forEachIndexed { i, starter ->
+            StarterRow(starter, onStarter)
+            if (i < starters.lastIndex) {
+              HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f))
+            }
           }
         }
       }
@@ -370,10 +384,7 @@ private fun StarterRow(starter: HomeStarter, onStarter: (String) -> Unit) {
       .padding(vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(
-      Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(starter.tint.copy(alpha = 0.13f)),
-      contentAlignment = Alignment.Center,
-    ) { Icon(starter.icon, null, tint = starter.tint, modifier = Modifier.size(21.dp)) }
+    IconTile(starter.icon, starter.tint)
     Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) {
       Text(
@@ -397,7 +408,7 @@ private fun StarterRow(starter: HomeStarter, onStarter: (String) -> Unit) {
 @Composable
 private fun QuickActions(onTalk: () -> Unit, onCamera: () -> Unit, onAttach: () -> Unit, bengali: Boolean) {
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    QuickAction(
+    HeroAction(
       Icons.Rounded.GraphicEq,
       if (bengali) "কথা" else "Talk",
       if (bengali) "জোনাকির সাথে কথা বলুন" else "Speak with Jonaki AI",
@@ -405,61 +416,20 @@ private fun QuickActions(onTalk: () -> Unit, onCamera: () -> Unit, onAttach: () 
       Modifier.weight(1f),
       accent = true,
     )
-    QuickAction(
+    HeroAction(
       Icons.Rounded.PhotoCamera,
       if (bengali) "স্ক্যান" else "Scan",
       if (bengali) "একটি ছবি তুলুন" else "Take a photo",
       onCamera,
       Modifier.weight(1f),
     )
-    QuickAction(
+    HeroAction(
       Icons.Rounded.AttachFile,
       if (bengali) "সংযুক্ত" else "Attach",
       if (bengali) "ফাইল যোগ করুন" else "Add a file",
       onAttach,
       Modifier.weight(1f),
     )
-  }
-}
-
-@Composable
-private fun QuickAction(
-  icon: ImageVector,
-  label: String,
-  description: String,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  accent: Boolean = false,
-) {
-  val scheme = MaterialTheme.colorScheme
-  Surface(
-    onClick = onClick,
-    shape = RoundedCornerShape(20.dp),
-    color = if (accent) scheme.primaryContainer else scheme.surfaceContainerLow,
-    border = BorderStroke(
-      1.dp,
-      if (accent) scheme.primary.copy(alpha = 0.35f) else scheme.outlineVariant.copy(alpha = 0.30f),
-    ),
-    modifier = modifier.heightIn(min = 78.dp),
-  ) {
-    Column(
-      Modifier.padding(vertical = 12.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.Center,
-    ) {
-      Icon(
-        icon,
-        description,
-        tint = if (accent) scheme.onPrimaryContainer else scheme.primary,
-        modifier = Modifier.size(23.dp),
-      )
-      Spacer(Modifier.height(7.dp))
-      Text(
-        label,
-        style = MaterialTheme.typography.labelLarge,
-        color = if (accent) scheme.onPrimaryContainer else scheme.onSurface,
-      )
-    }
   }
 }
 
@@ -482,49 +452,25 @@ private fun PrivacyNote(bengali: Boolean) {
 }
 
 @Composable
-private fun SectionHeader(
-  title: String,
-  action: String? = null,
-  onAction: (() -> Unit)? = null,
-  trailing: (@Composable () -> Unit)? = null,
-) {
-  Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text(
-      title.uppercase(),
-      style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp),
-      color = MaterialTheme.colorScheme.primary,
-      modifier = Modifier.weight(1f),
-    )
-    if (action != null && onAction != null) {
-      TextButton(onClick = onAction) { Text(action, style = MaterialTheme.typography.labelLarge) }
-    }
-    trailing?.invoke()
-  }
-}
-
-@Composable
-private fun LoadingCard(bengali: Boolean) {
-  Surface(
-    shape = RoundedCornerShape(24.dp),
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)),
-    modifier = Modifier.fillMaxWidth(),
+private fun LoadingRow(bengali: Boolean) {
+  Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f)).padding(16.dp),
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-      CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
-      Spacer(Modifier.width(14.dp))
-      Column {
-        Text(
-          if (bengali) "জোনাকি এআই জেগে উঠছে…" else "Waking up Jonaki AI…",
-          style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-          if (bengali) "মডেলটি মেমরিতে লোড হচ্ছে। প্রথমবার কিছুটা সময় লাগতে পারে।"
-          else "Loading the model into memory. The first time can take a little while.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp, color = Desk.OnNavyTeal, trackColor = Color.White.copy(alpha = 0.12f))
+    Spacer(Modifier.width(14.dp))
+    Column {
+      Text(
+        if (bengali) "জোনাকি এআই জেগে উঠছে…" else "Waking up Jonaki AI…",
+        style = MaterialTheme.typography.titleMedium,
+        color = Color.White,
+      )
+      Text(
+        if (bengali) "মডেলটি মেমরিতে লোড হচ্ছে। প্রথমবার কিছুটা সময় লাগতে পারে।"
+        else "Loading the model into memory. The first time can take a little while.",
+        style = MaterialTheme.typography.bodySmall,
+        color = Color.White.copy(alpha = 0.66f),
+      )
     }
   }
 }

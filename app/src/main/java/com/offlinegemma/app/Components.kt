@@ -79,10 +79,7 @@ fun BrandMark(size: Dp, modifier: Modifier = Modifier, animate: Boolean = true) 
 @Composable
 fun FeatureRow(icon: ImageVector, title: String, body: String, tint: Color = MaterialTheme.colorScheme.primary) {
   Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-    Box(
-      Modifier.size(44.dp).clip(CircleShape).background(tint.copy(alpha = 0.12f)),
-      contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = null, tint = tint) }
+    com.offlinegemma.app.ui.IconTile(icon, tint, size = 44.dp, iconSize = 22.dp)
     Column(Modifier.padding(top = 2.dp)) {
       Text(title, style = MaterialTheme.typography.titleMedium)
       Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

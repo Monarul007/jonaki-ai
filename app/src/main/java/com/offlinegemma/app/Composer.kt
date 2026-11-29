@@ -8,6 +8,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Arrangement
@@ -149,7 +150,12 @@ fun Composer(
         IconButton(onClick = { onSheet(true) }, modifier = Modifier.size(56.dp), enabled = !chat.busyHere) {
           Icon(Icons.Rounded.Add, "Add photo or file")
         }
-        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.weight(1f)) {
+        Surface(
+          shape = RoundedCornerShape(28.dp),
+          color = com.offlinegemma.app.ui.deskCardColor(),
+          border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+          modifier = Modifier.weight(1f),
+        ) {
           TextField(
             value = text,
             onValueChange = onText,
@@ -189,11 +195,18 @@ fun Composer(
             modifier = Modifier.size(56.dp),
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer),
           ) { Icon(Icons.Rounded.Stop, "Stop the answer") }
-          text.isBlank() && chat.draft.isEmpty() -> FilledTonalIconButton(
-            onClick = onTalk,
-            enabled = chat.ready,
-            modifier = Modifier.size(56.dp),
-          ) { Icon(Icons.Rounded.GraphicEq, "Talk mode: speak with Jonaki AI") }
+          text.isBlank() && chat.draft.isEmpty() -> Box(
+            Modifier.size(56.dp).clip(CircleShape)
+              .background(if (chat.ready) com.offlinegemma.app.ui.Brand.aurora else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh))
+              .clickable(enabled = chat.ready, onClick = onTalk),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(
+              Icons.Rounded.GraphicEq,
+              "Talk mode: speak with Jonaki AI",
+              tint = if (chat.ready) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            )
+          }
           else -> FilledIconButton(
             onClick = onSend,
             enabled = chat.canAsk(),
@@ -208,15 +221,9 @@ fun Composer(
 @Composable
 private fun SheetItem(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, body: String, enabled: Boolean = true, onClick: () -> Unit) {
   ListItem(
-    headlineContent = { Text(title) },
+    headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
     supportingContent = { Text(body) },
-    leadingContent = {
-      Box(Modifier.size(44.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape, modifier = Modifier.size(44.dp)) {
-          Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
-        }
-      }
-    },
+    leadingContent = { com.offlinegemma.app.ui.IconTile(icon, MaterialTheme.colorScheme.primary, size = 44.dp, iconSize = 22.dp) },
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     modifier = Modifier
       .padding(horizontal = 8.dp)
