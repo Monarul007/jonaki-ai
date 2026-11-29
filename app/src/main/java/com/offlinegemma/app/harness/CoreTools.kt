@@ -195,11 +195,37 @@ class TodoTool : JonakiTool {
     "todo_write",
     "For a request with several parts (e.g. 'answer all four questions on this page'), write your plan as a short " +
       "checklist and update it as you finish each part. Not needed for a simple question.",
-    listOf(p("items", "One item per line. Start a finished item with [x], an open one with [ ]")),
+    listOf(
+      p(
+        "items",
+        "The whole checklist, one item per line. Start an item you have NOT finished with [ ] and one you " +
+          "have finished with [x]. At the start everything is [ ]; call again with the finished ones marked [x].",
+      ),
+    ),
   )
 
   override suspend fun run(call: ToolCall, ctx: TurnContext): ToolResult {
-    ctx.todos = call.arg("items").lines().mapNotNull { l ->
+    // The model sends this two ways: one item per line, or a JSON array of the items (it was asked
+    // for lines, but a small model routinely answers an "array of strings" parameter with JSON).
+    // Splitting only on newlines turned the second shape into ONE item holding the whole array —
+    // the checklist then showed a single line of bracketed text and "0 of 1".
+    val items = call.args["items"]
+    val raw: List<String> = when (items) {
+      is List<*> -> items.map { it.toString() }
+      else -> call.arg("items").let { text ->
+        val trimmed = text.trim()
+        // Only real JSON arrays: a checklist line legitimately begins with "[x]", and org.json is
+        // lenient enough to parse "[x] (ক)" as an array containing "x" — which collapsed the whole
+        // plan back into one item. A JSON array of strings starts with a quote.
+        if (trimmed.startsWith("[\"") || trimmed.startsWith("['")) {
+          runCatching {
+            val arr = org.json.JSONArray(trimmed)
+            (0 until arr.length()).map { arr.getString(it) }
+          }.getOrElse { text.lines() }
+        } else text.lines()
+      }
+    }
+    ctx.todos = raw.mapNotNull { l ->
       val t = l.trim().removePrefix("-").trim()
       if (t.isBlank()) null else Todo(t.removePrefix("[x]").removePrefix("[X]").removePrefix("[ ]").trim(), t.startsWith("[x]", true))
     }.take(8)

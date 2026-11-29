@@ -17,6 +17,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Language
@@ -84,6 +86,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offlinegemma.app.ui.Brand
+import com.offlinegemma.app.ui.DeskCard
+import com.offlinegemma.app.ui.DeskLabel
 import com.offlinegemma.app.ui.LocalExtraColors
 
 fun copyToClipboard(context: Context, text: String) {
@@ -140,6 +144,10 @@ fun Answer(
     } else {
       AnswerBody(line, onDemoError, onFix, canAct, chat, onOpen)
     }
+    // The agent's own checklist, shown as a checklist rather than as one "1/2 done" chip: for a
+    // request with several parts, the plan IS the useful progress. Under the answer, above the
+    // actions — it describes the work that produced the reply above it.
+    Checklist(line)
     line.error?.let {
       Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.small) {
         Text(it, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
@@ -455,6 +463,60 @@ fun WorkPanel(line: ChatLine, doing: String? = null) {
             StepRow(if (line.done) (t.ok ?: true) else t.ok, toolLabel(t), t.result.trim(), muted, t.ms) {
               if (link != null) runCatching { uri.openUri(link) }
             }
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * The agent's checklist for a multi-part request, drawn under the answer. The plan is written by the
+ * model with todo_write and stored on that tool row as "○ item" / "✓ item" lines, so this reads it
+ * back rather than keeping a second copy that could drift out of step.
+ *
+ * Only the newest plan is shown: todo_write is called again as parts finish, and each call replaces
+ * the previous list, so taking the last row is what makes the tick marks move.
+ */
+@Composable
+private fun Checklist(line: ChatLine) {
+  val plan = line.tools.lastOrNull { it.name == "plan" || it.name == "todo_write" } ?: return
+  val items = plan.result.lines().map { it.trim() }.filter { it.isNotEmpty() }
+  if (items.isEmpty()) return
+  val done = items.count { it.startsWith("✓") }
+  val allDone = done == items.size
+  Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+    DeskLabel(if (allDone) "Done — $done steps" else "Plan — $done of ${items.size}")
+    Spacer(Modifier.height(6.dp))
+    DeskCard(Modifier.fillMaxWidth(), elevated = false) {
+      Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (item in items) {
+          val finished = item.startsWith("✓")
+          Row(verticalAlignment = Alignment.Top) {
+            Box(Modifier.padding(top = 2.dp)) {
+              if (finished) {
+                Icon(
+                  Icons.Rounded.CheckCircle,
+                  contentDescription = null,
+                  tint = Brand.Teal,
+                  modifier = Modifier.size(17.dp),
+                )
+              } else {
+                Box(
+                  Modifier
+                    .size(17.dp)
+                    .clip(CircleShape)
+                    .border(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), CircleShape),
+                )
+              }
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+              item.removePrefix("✓").removePrefix("○").trim(),
+              style = MaterialTheme.typography.bodyMedium,
+              color = if (finished) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+              textDecoration = if (finished) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+            )
           }
         }
       }

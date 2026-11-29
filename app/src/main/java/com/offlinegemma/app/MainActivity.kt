@@ -112,14 +112,6 @@ class MainActivity : ComponentActivity() {
     if (intent.hasExtra("ocr_off")) android.util.Log.i("Ocr", "ocr_off=${Ocr.disabled}")
     // Test bench (mobile/evals): `--es eval_case eval_case.json` (a file in the app's files dir).
     intent.getStringExtra("eval_case")?.let { src -> runEvalCase(src) }
-    // Harness phase-0 spike (native tool calls, clone, JSON verdicts): logs under tag HarnessSpike.
-    if (intent.getBooleanExtra("harness_spike", false)) {
-      val app = application as App
-      lifecycleScope.launch {
-        while (!app.chat.canSend()) kotlinx.coroutines.delay(500)
-        com.offlinegemma.app.harness.HarnessSpike.run(app)
-      }
-    }
     intent.getStringExtra("go")?.let { runCatching { screenState.value = Screen.valueOf(it.uppercase()) } }
     // Review the thumbs: writes every rated answer to the app's files dir and logs the path.
     if (intent.hasExtra("feedback")) android.util.Log.i("Feedback", app.chat.exportFeedback())

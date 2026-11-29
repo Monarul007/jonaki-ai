@@ -753,6 +753,16 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
               it[i] = it[i].copy(ok = result.ok, result = result.text.take(2000), ms = ms)
             })
           }
+          // The plan moves as the model ticks parts off, so show that straight away rather than
+          // waiting for the turn to end and the answer to be written.
+          if (call.name == "todo_write") ctx.todos.takeIf { it.isNotEmpty() }?.let { plan ->
+            update(answerId, target) { line ->
+              line.copy(tools = line.tools + ToolUse(
+                "todo_write", "${plan.count { it.done }}/${plan.size} done", true,
+                plan.joinToString("\n") { (if (it.done) "✓ " else "○ ") + it.text },
+              ))
+            }
+          }
         }
       override suspend fun status(text: String?) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { status = text }
       override fun trace(kind: String, detail: String) = AgentTrace.note(kind, detail)
@@ -787,7 +797,9 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         text = if (bengali) keepBengali(text) else text,
         sources = ctx.sources.all,
         tools = if (plan.isEmpty()) line.tools else line.tools + ToolUse(
-          "plan", "${plan.count { it.done }}/${plan.size} done", true,
+          // Its own name, not "plan": the old pipeline already uses "plan" for its one-line decision
+          // ("Searched · Calculated"), and the checklist UI would render that as a checklist item.
+          "todo_write", "${plan.count { it.done }}/${plan.size} done", true,
           plan.joinToString("\n") { (if (it.done) "✓ " else "○ ") + it.text },
         ),
       )

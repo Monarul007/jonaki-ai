@@ -165,6 +165,7 @@
     {"id": "bn_vision_mcq1", "page": "bn_exam", "web": false, "ask": "এই পৃষ্ঠার বহুনির্বাচনি ১ নং প্রশ্নের উত্তর কোনটি? শুধু বিকল্পটি লেখো।", "points": [{"point": "answers nuclear-change option", "any": ["নিউক্লিয়াসের পরিবর্তন", "নিউক্লিয়াস", "nucleus", "গ)"]}]},
     {"id": "bn_vision_neutron", "page": "bn_exam", "web": false, "ask": "এই পৃষ্ঠায় ২ নং প্রশ্নে ২৩৫U এর নিউট্রন সংখ্যা কত? সংখ্যাটি লেখো।", "points": [{"point": "gives 143 neutrons", "any": ["১৪৩", "143"]}]},
     {"id": "bn_vision_iron", "page": "bn_exam", "web": false, "ask": "৩ নং প্রশ্ন অনুযায়ী লোহার মরিচা কোন ধরনের পরিবর্তন?", "points": [{"point": "says chemical change", "any": ["রাসায়নিক", "chemical"]}]},
-    {"id": "bn_vision_ga", "page": "bn_exam", "web": false, "ask": "এই পৃষ্ঠার (গ) নং প্রশ্নের উত্তর দাও।", "points": [{"point": "calls it a nuclear reaction", "any": ["নিউক্লিয়াস", "nuclear"]}, {"point": "fission / nucleus splits", "any": ["ভাঙন", "fission", "বিভাজন"]}]}
+    {"id": "bn_vision_ga", "page": "bn_exam", "web": false, "ask": "এই পৃষ্ঠার (গ) নং প্রশ্নের উত্তর দাও।", "points": [{"point": "calls it a nuclear reaction", "any": ["নিউক্লিয়াস", "nuclear"]}, {"point": "fission / nucleus splits", "any": ["ভাঙন", "fission", "বিভাজন"]}]},
+    {"id": "bn_vision_all_parts", "page": "bn_exam", "web": false, "ask": "এই পৃষ্ঠার (ক), (খ), (গ) ও (ঘ) — চারটি প্রশ্নের উত্তর দাও।", "points": [{"point": "answers (ক)", "any": ["তেজস্ক্রিয়তার একক", "একক"]}, {"point": "answers (খ)", "any": ["অষ্টক"]}]}
   ]
 }
