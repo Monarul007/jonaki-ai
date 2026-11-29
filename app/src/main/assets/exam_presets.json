@@ -4,6 +4,8 @@
   "presets": [
     {
       "id": "bcs50",
+      "shortBn": "বিসিএস",
+      "shortEn": "BCS",
       "nameBn": "বিসিএস প্রিলিমিনারি (৫০তম সিলেবাস)",
       "nameEn": "BCS Preliminary (50th syllabus)",
       "pool": ["bcs"],
@@ -28,6 +30,8 @@
     },
     {
       "id": "ntrca",
+      "shortBn": "এনটিআরসিএ",
+      "shortEn": "NTRCA",
       "nameBn": "শিক্ষক নিবন্ধন (এনটিআরসিএ) প্রিলিমিনারি",
       "nameEn": "NTRCA teacher registration (preliminary)",
       "pool": ["ntrca", "bcs"],
@@ -46,6 +50,8 @@
     },
     {
       "id": "primary",
+      "shortBn": "প্রাথমিক",
+      "shortEn": "Primary",
       "nameBn": "প্রাথমিক সহকারী শিক্ষক নিয়োগ",
       "nameEn": "Primary assistant teacher recruitment",
       "pool": ["ntrca", "bcs"],
@@ -64,6 +70,8 @@
     },
     {
       "id": "bank",
+      "shortBn": "ব্যাংক",
+      "shortEn": "Bank",
       "nameBn": "ব্যাংক নিয়োগ (সমন্বিত / বাংলাদেশ ব্যাংক) প্রিলিমিনারি",
       "nameEn": "Bank jobs (combined / Bangladesh Bank) preliminary",
       "pool": ["bcs", "ntrca"],

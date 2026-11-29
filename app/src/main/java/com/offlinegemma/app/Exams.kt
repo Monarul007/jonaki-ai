@@ -161,13 +161,16 @@ object Exams {
         val q = parsePassage(p) ?: continue
         grouped.getOrPut(p.title.ifBlank { "Study file" }) { mutableListOf() }.add(q)
       }
-      val papers = grouped.filter { it.value.size >= 5 }.map { (title, questions) ->
+      val papers = grouped.filter { it.value.size >= 5 }.map { (rawTitle, questions) ->
+        val title = tidyTitle(rawTitle)
         val numbered = questions.mapIndexed { i, q -> q.copy(n = i + 1) }
         val counts = LinkedHashMap<String, Int>()
         for (q in numbered) counts[q.subject] = (counts[q.subject] ?: 0) + 1
-        val category = if (title.contains("NTRCA", true) || title.contains("এনটিআরসিএ")) "ntrca" else "bcs"
+        // Teacher-registration papers are NTRCA papers; most say so only in Bengali ("শিক্ষক নিবন্ধন").
+        val category = if (title.contains("NTRCA", true) || title.contains("এনটিআরসিএ") || title.contains("শিক্ষক নিবন্ধন")) "ntrca" else "bcs"
         ExamPaper(
-          id = "kp-" + title.take(40).replace(Regex("[^A-Za-z0-9\\u0980-\\u09FF]+"), "-"),
+          // From the raw title, so ids (and saved attempts that point at them) survive the tidy-up.
+          id = "kp-" + rawTitle.take(40).replace(Regex("[^A-Za-z0-9\\u0980-\\u09FF]+"), "-"),
           title = title,
           titleBn = title,
           category = category,
@@ -183,6 +186,18 @@ object Exams {
       return fallbackPack
     }
   }
+
+  /**
+   * Strips the source website's download furniture from a paper title ("… PDF ডাউনলোড করুন।"):
+   * page chrome, not part of the paper's name.
+   */
+  internal fun tidyTitle(title: String): String = title
+    .replace(Regex("""(?i)\s*(পড়ুন\s*ও\s*)?(PDF|পিডিএফ)?\s*ডাউনলোড\s*করুন[।.]?"""), "")
+    .replace(Regex("""(?i)\s+(PDF|পিডিএফ)[।.]?(?=\s|$)"""), "")
+    .replace(Regex("""\s+"""), " ")
+    .trim()
+    .trimEnd('।', '.')
+    .ifBlank { title }
 
   private val QUESTION = Regex("""প্রশ্ন\s*[:：]\s*(.+)""")
   private val ANSWER = Regex("""উত্তর\s*[:：]\s*(.+)""")

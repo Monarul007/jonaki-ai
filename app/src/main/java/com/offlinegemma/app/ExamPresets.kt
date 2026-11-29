@@ -23,6 +23,9 @@ object ExamPresets {
     val id: String,
     val nameBn: String,
     val nameEn: String,
+    /** Tab labels. */
+    val shortBn: String,
+    val shortEn: String,
     val pool: List<String>,
     val minutes: Int,
     val negative: Double,
@@ -80,6 +83,8 @@ object ExamPresets {
       id = o.getString("id"),
       nameBn = o.optString("nameBn"),
       nameEn = o.optString("nameEn"),
+      shortBn = o.optString("shortBn").ifBlank { o.optString("nameBn") },
+      shortEn = o.optString("shortEn").ifBlank { o.optString("nameEn") },
       pool = strings(o.optJSONArray("pool")),
       minutes = o.optInt("minutes", 60),
       negative = o.optDouble("negative", 0.0),
@@ -95,7 +100,7 @@ object ExamPresets {
   }
 
   fun toJson(p: Preset): JSONObject = JSONObject()
-    .put("id", p.id).put("nameBn", p.nameBn).put("nameEn", p.nameEn)
+    .put("id", p.id).put("nameBn", p.nameBn).put("nameEn", p.nameEn).put("shortBn", p.shortBn).put("shortEn", p.shortEn)
     .put("pool", JSONArray(p.pool)).put("minutes", p.minutes).put("negative", p.negative)
     .put("passPercent", p.passPercent).put("noteBn", p.noteBn).put("noteEn", p.noteEn).put("source", p.source)
     .put("sections", JSONArray(p.sections.map { s ->

@@ -68,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -131,14 +132,16 @@ private fun num(value: Int, bengali: Boolean): String {
   return value.toString().map { if (it in '0'..'9') digits[it - '0'] else it }.joinToString("")
 }
 
-/** One decimal place in the current script: 0.5 -> "০.৫". */
+/** Up to two decimal places in the current script: 0.5 -> "০.৫", 0.25 -> "০.২৫". */
 private fun num(value: Double, bengali: Boolean): String {
   // The sign is handled once: -0.5 used to print as "0.-5", because 0 carries no sign and the
   // remainder of a negative number is negative.
   if (value < 0) return "−" + num(-value, bengali)
   if (value == value.toLong().toDouble()) return num(value.toLong().toInt(), bengali)
-  val tenths = Math.round(value * 10).toInt()
-  return num(tenths / 10, bengali) + "." + num(tenths % 10, bengali)
+  // Two places, trailing zero dropped: 0.25 is a real minus mark and must not print as "0.3".
+  val hundredths = Math.round(value * 100).toInt()
+  val frac = (hundredths % 100).toString().padStart(2, '0').trimEnd('0')
+  return num(hundredths / 100, bengali) + "." + frac.map { if (bengali) "০১২৩৪৫৬৭৮৯"[it - '0'] else it }.joinToString("")
 }
 
 /** 9030 -> "9,030" (or "৯,০৩০"), because a bare four-digit count reads as a year. */
@@ -223,7 +226,7 @@ private fun StatTile(value: String, caption: String, tint: Color, modifier: Modi
 
 /** Circular accuracy gauge: the first thing a candidate looks at on the result. */
 @Composable
-private fun ScoreRing(percent: Float, tint: Color) {
+private fun ScoreRing(percent: Float, tint: Color, onDark: Boolean = false) {
   val animated by animateFloatAsState(
     targetValue = percent.coerceIn(0f, 100f),
     animationSpec = tween(900),
@@ -235,7 +238,7 @@ private fun ScoreRing(percent: Float, tint: Color) {
       val arcSize = Size(size.width - stroke, size.height - stroke)
       val topLeft = Offset(stroke / 2, stroke / 2)
       drawArc(
-        color = tint.copy(alpha = 0.14f),
+        color = if (onDark) Color.White.copy(alpha = 0.12f) else tint.copy(alpha = 0.14f),
         startAngle = -90f, sweepAngle = 360f, useCenter = false,
         topLeft = topLeft, size = arcSize,
         style = Stroke(width = stroke, cap = StrokeCap.Round),
@@ -252,6 +255,7 @@ private fun ScoreRing(percent: Float, tint: Color) {
       style = MaterialTheme.typography.titleLarge,
       fontSize = 25.sp,
       fontWeight = FontWeight.SemiBold,
+      color = if (onDark) Color.White else Color.Unspecified,
     )
   }
 }
@@ -322,38 +326,25 @@ private fun ExamListScreen(exam: ExamController, onExit: () -> Unit) {
       verticalArrangement = Arrangement.spacedBy(11.dp),
     ) {
       item {
-        Column {
-          BrandMark(54.dp, animate = false)
-          Spacer(Modifier.height(14.dp))
-          Text(t("পরীক্ষা", "Exams"), style = MaterialTheme.typography.displaySmall, fontSize = 32.sp)
-          Spacer(Modifier.height(5.dp))
+        DeskHero {
+          HeroEyebrow(t("জোনাকি · পরীক্ষা কেন্দ্র", "Jonaki · Exam centre"))
+          Spacer(Modifier.height(10.dp))
+          HeroTitle(t("চাকরির পরীক্ষার প্রস্তুতি", "Prepare for your job exam"))
+          Spacer(Modifier.height(6.dp))
           Text(
             t(
-              "বাংলাদেশি চাকরির পরীক্ষার বাস্তব প্রশ্নপত্র — নিজের সময়, নিজের গতিতে।",
-              "Real Bangladeshi job-exam papers, with their own time and marking rule.",
+              "আসল বিসিএস ও শিক্ষক নিবন্ধনের প্রশ্ন, আসল সময় আর নেগেটিভ মার্কিং — সব অফলাইনে।",
+              "Real BCS and NTRCA questions, real timing and minus marking — all offline.",
             ),
             style = MaterialTheme.typography.bodyMedium,
-            color = scheme.onSurfaceVariant,
+            color = Color.White.copy(alpha = 0.74f),
           )
-        }
-      }
-
-      if (!loading && papers.isNotEmpty()) {
-        item {
-          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile(num(papers.size, bengali), t("প্রশ্নপত্র", "Papers"), scheme.primary, Modifier.weight(1f))
-            StatTile(
-              groupDigits(papers.sumOf { it.questions.size }, bengali),
-              t("প্রশ্ন", "Questions"),
-              Brand.Teal,
-              Modifier.weight(1f),
-            )
-            // Attempts this person has started, not a fourth way of saying "papers".
-            StatTile(
-              num(exam.saved.size, bengali),
-              t("আপনার পরীক্ষা", "Attempts"),
-              Brand.Violet,
-              Modifier.weight(1f),
+          if (!loading && papers.isNotEmpty()) {
+            Spacer(Modifier.height(18.dp))
+            HeroStats(
+              Triple(num(papers.size, bengali), t("প্রশ্নপত্র", "Papers"), Color.White),
+              Triple(groupDigits(papers.sumOf { it.questions.size }, bengali), t("প্রশ্ন", "Questions"), Color(0xFF7CE7D6)),
+              Triple(num(exam.saved.size, bengali), t("আপনার পরীক্ষা", "Your attempts"), Color(0xFFC9BCFF)),
             )
           }
         }
@@ -388,14 +379,18 @@ private fun ExamListScreen(exam: ExamController, onExit: () -> Unit) {
 
       // Saved attempts first: an unfinished paper is the most urgent thing on this screen.
       if (exam.saved.isNotEmpty()) {
-        item { SectionLabel(t("আপনার পরীক্ষা", "Your exams")) }
+        item { SectionLabel(t("চালিয়ে যান", "Continue")) }
         items(exam.saved) { a -> SavedAttemptCard(a, bengali) { exam.resume(a) } }
       }
 
       if (!loading && papers.isNotEmpty()) {
-        item { SectionLabel(t("প্রশ্নপত্র", "Question papers")) }
-        item { ExamPresetCard(exam, papers, bengali) }
-        item { BuildMockCard(exam, papers, categories, category, bengali) }
+        item { SectionLabel(t("অনুশীলন শুরু করুন", "Start a practice test")) }
+        item {
+          ExamPresetCard(exam, papers, bengali) {
+            BuildMockCard(exam, papers, categories, category, bengali, embedded = true)
+          }
+        }
+        item { SectionLabel(t("পুরনো প্রশ্নপত্র · ", "Past papers · ") + num(shown.size, bengali)) }
 
         if (categories.size > 1) {
           item {
@@ -433,15 +428,21 @@ private fun CategoryChip(label: String, selected: Boolean, onClick: () -> Unit) 
 private fun PaperCard(p: ExamPaper, bengali: Boolean, onClick: () -> Unit) {
   val scheme = MaterialTheme.colorScheme
   val tint = categoryTint(p.category)
-  SoftSurface(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(onClick = onClick)) {
+  SoftSurface(
+    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(onClick = onClick),
+    color = scheme.surfaceContainerLowest,
+    border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.4f)),
+  ) {
     Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
       Box(
-        Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.13f)),
+        Modifier.size(46.dp).clip(RoundedCornerShape(15.dp))
+          .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.22f), tint.copy(alpha = 0.08f)))),
         contentAlignment = Alignment.Center,
       ) {
         Text(
-          if (p.category == "bcs") "BCS" else "NTR",
+          if (p.category == "bcs") "BCS" else "NTRCA",
           style = MaterialTheme.typography.labelSmall,
+          fontSize = if (p.category == "bcs") 12.sp else 9.sp,
           color = tint,
           fontWeight = FontWeight.Bold,
         )
@@ -464,7 +465,7 @@ private fun PaperCard(p: ExamPaper, bengali: Boolean, onClick: () -> Unit) {
             "${num(p.durationMinutes, bengali)} ${if (bengali) "মিনিট" else "min"}",
             scheme.onSurfaceVariant, scheme.surfaceContainerHigh,
           )
-          if (p.negative > 0) MetaPill("−${num(p.negative, bengali)}", Color(0xFF8A5A00), Color(0xFFFEF7E0))
+          if (p.negative > 0) MetaPill("−${num(p.negative, bengali)}", ExamLook.AmberInk, ExamLook.AmberSoft)
         }
       }
       Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = scheme.onSurfaceVariant)
@@ -510,7 +511,7 @@ private fun SavedAttemptCard(a: ExamAttempt, bengali: Boolean, onClick: () -> Un
             }
           } else {
             if (bengali) "শেষ · ${num(a.score?.net ?: 0.0, bengali)} নম্বর"
-            else "Finished · ${a.score?.net ?: 0.0} marks"
+            else "Finished · ${num(a.score?.net ?: 0.0, false)} marks"
           },
           style = MaterialTheme.typography.labelMedium,
           color = if (running) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
@@ -535,6 +536,7 @@ private fun BuildMockCard(
   categories: List<String>,
   filter: String?,
   bengali: Boolean,
+  embedded: Boolean = false,
 ) {
   val scheme = MaterialTheme.colorScheme
   var mockCategory by remember(categories, filter) {
@@ -543,24 +545,10 @@ private fun BuildMockCard(
   var mockCount by remember { mutableStateOf(50) }
   fun t(bn: String, en: String) = if (bengali) bn else en
 
-  Surface(
-    Modifier.fillMaxWidth(),
-    shape = MaterialTheme.shapes.large,
-    color = scheme.surfaceContainerLow,
-    border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.26f)),
-  ) {
-    Column(Modifier.padding(17.dp)) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-          Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Brand.aurora),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(Icons.Rounded.Timer, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(11.dp))
-        Text(t("নিজস্ব মডেল টেস্ট", "Build a mock"), style = MaterialTheme.typography.titleMedium)
-      }
-      Spacer(Modifier.height(8.dp))
+  val body: @Composable () -> Unit = {
+    Column(Modifier.padding(if (embedded) 0.dp else 17.dp)) {
+      Text(t("নিজস্ব মডেল টেস্ট", "Your own mock"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+      Spacer(Modifier.height(4.dp))
       Text(
         t(
           "প্রকৃত প্রশ্নপত্রের বিষয়-অনুপাত ধরে প্রশ্ন বাছা হবে; ক্রম ও অপশন বদলে দেওয়া হবে।",
@@ -634,6 +622,12 @@ private fun BuildMockCard(
       )
     }
   }
+  if (embedded) body() else Surface(
+    Modifier.fillMaxWidth(),
+    shape = MaterialTheme.shapes.large,
+    color = scheme.surfaceContainerLow,
+    border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.26f)),
+  ) { body() }
 }
 
 /* ------------------------------------------------------------------ brief */
@@ -664,24 +658,33 @@ private fun ExamBriefScreen(exam: ExamController) {
       Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState())
         .padding(start = 18.dp, end = 18.dp, bottom = 34.dp),
     ) {
-      Text(
-        if (bengali) p.titleBn else p.title,
-        style = MaterialTheme.typography.headlineMedium,
-        lineHeight = 33.sp,
-      )
-      Spacer(Modifier.height(16.dp))
-
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile(num(p.questions.size, bengali), t("প্রশ্ন", "Questions"), scheme.primary, Modifier.weight(1f))
-        StatTile(num(p.durationMinutes, bengali), t("মিনিট", "Minutes"), Brand.Teal, Modifier.weight(1f))
-        StatTile(
-          if (p.negative > 0) "−${num(p.negative, bengali)}" else num(0, bengali),
-          t("নেগেটিভ", "Penalty"),
-          if (p.negative > 0) Color(0xFFC55A11) else scheme.onSurfaceVariant,
-          Modifier.weight(1f),
+      DeskHero {
+        HeroEyebrow(categoryLabel(p.category, bengali) + t(" · প্রস্তুতি", " · Ready when you are"))
+        Spacer(Modifier.height(10.dp))
+        HeroTitle(if (bengali) p.titleBn else p.title, size = 24)
+        Spacer(Modifier.height(18.dp))
+        HeroStats(
+          Triple(num(p.questions.size, bengali), t("প্রশ্ন", "Questions"), Color.White),
+          Triple(num(p.durationMinutes, bengali), t("মিনিট", "Minutes"), Color(0xFF7CE7D6)),
+          Triple(
+            if (p.negative > 0) "−${num(p.negative, bengali)}" else num(0, bengali),
+            t("প্রতি ভুলে", "Per wrong"),
+            if (p.negative > 0) ExamLook.Amber else Color.White,
+          ),
         )
       }
-      Spacer(Modifier.height(18.dp))
+      // The paper's shape, when it has more than one subject.
+      if (p.subjects.size > 1) {
+        Spacer(Modifier.height(14.dp))
+        SoftSurface(Modifier.fillMaxWidth()) {
+          Column(Modifier.padding(17.dp)) {
+            Text(t("বিষয় অনুযায়ী প্রশ্ন", "Questions by subject"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
+            SplitBar(p.subjects.map { it.name to it.count }, { num(it, bengali) })
+          }
+        }
+      }
+      Spacer(Modifier.height(14.dp))
 
       val rules = if (bengali) listOf(
         "প্রতিটি প্রশ্নের জন্য চারটি অপশন; একটিই সঠিক।",
@@ -715,12 +718,12 @@ private fun ExamBriefScreen(exam: ExamController) {
 
       if (p.negative > 0) {
         Spacer(Modifier.height(12.dp))
-        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Color(0xFFFEF7E0)) {
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = ExamLook.AmberSoft) {
           Text(
             if (bengali) {
               "প্রতিটি ভুল উত্তরে ${num(p.negative, bengali)} নম্বর কাটা যাবে। উত্তর না দিলে কোনও নম্বর কাটা যাবে না।"
             } else {
-              "Each wrong answer deducts ${p.negative}. An unanswered question costs nothing."
+              "Each wrong answer deducts ${num(p.negative, false)}. An unanswered question costs nothing."
             },
             Modifier.padding(14.dp),
             style = MaterialTheme.typography.bodySmall,
@@ -805,9 +808,14 @@ private fun ExamRunnerScreen(exam: ExamController) {
       }
     },
     bottomBar = {
-      Surface(color = scheme.surfaceContainerLowest.copy(alpha = 0.95f)) {
+      Surface(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+          .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = Brand.Indigo.copy(alpha = 0.2f), spotColor = Brand.Indigo.copy(alpha = 0.25f)),
+        shape = RoundedCornerShape(24.dp),
+        color = scheme.surfaceContainerLowest,
+      ) {
         Row(
-          Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
+          Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
           horizontalArrangement = Arrangement.spacedBy(10.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -825,7 +833,7 @@ private fun ExamRunnerScreen(exam: ExamController) {
                 )
               },
               label = if (marked) t("চিহ্নিত", "Marked") else t("রিভিউ", "Mark"),
-              tint = if (marked) Color(0xFFFEF7E0) else scheme.surfaceContainerHigh,
+              tint = if (marked) ExamLook.AmberSoft else scheme.surfaceContainerHigh,
               onClick = { exam.toggleMark() },
             )
           }
@@ -908,12 +916,12 @@ private fun ExamRunnerScreen(exam: ExamController) {
             Row(
               Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .padding(vertical = 5.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .background(fill)
-                .border(if (picked || isRight || isWrongPick) 1.6.dp else 1.dp, accent, RoundedCornerShape(14.dp))
+                .border(if (picked || isRight || isWrongPick) 1.8.dp else 1.dp, accent.copy(alpha = if (picked || isRight || isWrongPick) 1f else 0.6f), RoundedCornerShape(16.dp))
                 .clickable(enabled = !review) { exam.pick(i) }
-                .padding(horizontal = 13.dp, vertical = 13.dp),
+                .padding(horizontal = 14.dp, vertical = 15.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Box(
@@ -1284,44 +1292,43 @@ private fun ExamResultScreen(exam: ExamController) {
       Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState())
         .padding(start = 18.dp, end = 18.dp, bottom = 34.dp),
     ) {
-      SoftSurface(Modifier.fillMaxWidth(), color = scheme.surfaceContainerLow) {
-        Column(
-          Modifier.fillMaxWidth().padding(vertical = 26.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-          ScoreRing(s.accuracy.toFloat(), ringTint)
+      DeskHero {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+          HeroEyebrow(a.title.take(48))
+          Spacer(Modifier.height(16.dp))
+          ScoreRing(s.accuracy.toFloat(), ringTint, onDark = true)
           Spacer(Modifier.height(16.dp))
           Row(verticalAlignment = Alignment.Bottom) {
             Text(
-              num(shownNet.toDouble(), bengali),
-              style = MaterialTheme.typography.displaySmall,
-              fontSize = 40.sp,
+              num(Math.round(shownNet * 100) / 100.0, bengali),
+              fontSize = 44.sp,
               fontWeight = FontWeight.SemiBold,
+              letterSpacing = (-0.8).sp,
+              color = Color.White,
             )
             Text(
               " / ${num(s.maxMarks, bengali)}",
               style = MaterialTheme.typography.titleMedium,
-              color = scheme.onSurfaceVariant,
-              modifier = Modifier.padding(bottom = 6.dp),
+              color = Color.White.copy(alpha = 0.6f),
+              modifier = Modifier.padding(bottom = 8.dp),
             )
           }
           Text(
             t("নেট নম্বর", "Net score") +
               if (s.negative > 0) {
                 if (bengali) " · প্রতি ভুলে ${num(s.negative, bengali)} কাটা"
-                else " · ${s.negative} deducted per wrong"
+                else " · ${num(s.negative, false)} deducted per wrong"
               } else "",
             style = MaterialTheme.typography.labelMedium,
-            color = scheme.onSurfaceVariant,
+            color = Color.White.copy(alpha = 0.66f),
+          )
+          Spacer(Modifier.height(18.dp))
+          HeroStats(
+            Triple(num(s.correct, bengali), t("সঠিক", "Correct"), Color(0xFF7CE7A8)),
+            Triple(num(s.wrong, bengali), t("ভুল", "Wrong"), Color(0xFFFF9AA2)),
+            Triple(num(s.skipped, bengali), t("বাদ", "Skipped"), Color.White.copy(alpha = 0.85f)),
           )
         }
-      }
-
-      Spacer(Modifier.height(12.dp))
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile(num(s.correct, bengali), t("সঠিক", "Correct"), extra.ok, Modifier.weight(1f))
-        StatTile(num(s.wrong, bengali), t("ভুল", "Wrong"), extra.bad, Modifier.weight(1f))
-        StatTile(num(s.skipped, bengali), t("বাদ", "Skipped"), scheme.onSurfaceVariant, Modifier.weight(1f))
       }
 
       if (s.bySubject.isNotEmpty()) {
@@ -1338,7 +1345,7 @@ private fun ExamResultScreen(exam: ExamController) {
       val weak = s.bySubject.filter { it.total >= 3 && 100.0 * it.correct / it.total < 50.0 }
       if (weak.isNotEmpty()) {
         Spacer(Modifier.height(12.dp))
-        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Color(0xFFFEF7E0)) {
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = ExamLook.AmberSoft) {
           Text(
             if (bengali) {
               "দুর্বল বিষয়: ${weak.joinToString(", ") { it.subject }} — এগুলো আগে পড়ুন।"
