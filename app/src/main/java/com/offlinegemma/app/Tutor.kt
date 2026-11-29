@@ -62,8 +62,9 @@ object Tutor {
   private val IDENTITY_RX = Regex(
     "(?i)(who\\s+(created|made|developed|built|owns|is\\s+behind)\\s+(you|jonaki|this\\s+app))|" +
       "((who|what)\\s+(are|is)\\s+you)|(who\\s+is\\s+jonaki)|(what\\s+is\\s+jonaki)|" +
-      "(who\\s+(is|are)\\s+(your|the)\\s+(creator|developer|maker|owner|founder))|" +
-      "((your|the)\\s+(creator|developer|maker|owner|founder))|" +
+      // "your", never "the": "who is the founder of Microsoft" is a real question, not about Jonaki.
+      "(who\\s+(is|are)\\s+your\\s+(creator|developer|maker|owner|founder))|" +
+      "(your\\s+(creator|developer|maker|owner|founder))|" +
       "(tell\\s+me\\s+about\\s+(yourself|jonaki|the\\s+developer|monarul))|" +
       "(what\\s+model\\s+(do\\s+you\\s+use|are\\s+you))|(who\\s+trained\\s+you)|" +
       "(are\\s+you\\s+(google|gemini|chatgpt|claude|openai|made\\s+by\\s+google))|" +
@@ -71,11 +72,12 @@ object Tutor {
       "(introduce\\s+yourself)|" +
       "(তুমি\\s*কে|আপনি\\s*কে|তুই\\s*কে|" +
       "তোমাকে\\s*কে\\s*(তৈরি|বানিয়েছে|বানাল)|আপনাকে\\s*কে\\s*(তৈরি|বানিয়েছে|বানাল)|" +
-      "কে\\s*(তৈরি|বানিয়েছে|বানাল)\\s*(করেছে|করেছেন)?|" +
+      "(জোনাকি|এই\\s*অ্যাপ)\\s*কে\\s*(তৈরি|বানিয়েছে|বানাল)|" +
       "(তোমার|আপনার)\\s*(নির্মাতা|ডেভেলপার|ক্রিয়েটর|স্রষ্টা)|" +
-      "ডেভেলপার\\s*কে|জোনাকি\\s*কে|মনারুল\\s*কে|" +
+      "(তোমার|আপনার|জোনাকির)\\s*ডেভেলপার\\s*কে|জোনাকি\\s*কে|মনারুল\\s*কে|" +
       "(তুমি|আপনি)\\s*কি\\s*(গুগল|জেমিনি|চ্যাটজিপিটি|ক্লড)|" +
-      "কোন\\s*মডেল|নিজের\\s*সম্পর্কে\\s*বলো)"
+      // "which model" only when it is about you: "কোন মডেলের গাড়ি" is not an identity question.
+      "(তুমি|আপনি|তোমার|আপনার)\\s*কোন\\s*মডেল|নিজের\\s*সম্পর্কে\\s*বলো)"
   )
 
   private const val IDENTITY_EN =
@@ -116,7 +118,9 @@ object Tutor {
 
   /** A coding problem, often a screenshot with "solve it" (trigger words from agent.py ROUTES "code"). */
   fun looksLikeCodeProblem(text: String, hasImage: Boolean) =
-    CODE_RX.containsMatchIn(text) && (hasImage || CODE_WORDS.containsMatchIn(text))
+    // A photo alone is not evidence of code: "solve this" on a photographed maths or chemistry page
+    // used to switch the answer to JavaScript with web search off. Code words are required always.
+    CODE_RX.containsMatchIn(text) && CODE_WORDS.containsMatchIn(text)
 
   private val NUMBER_RX = Regex("[0-9০-৯]")
   private val MATH_WORD_RX = Regex(

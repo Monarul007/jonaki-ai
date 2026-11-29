@@ -469,6 +469,19 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     val heard = if (!voice || text.isNotBlank()) "" else transcribeFirst(atts)
     val said = text.ifBlank { heard }
     val isVoiceText = voice && said.isNotBlank()
+    // Nothing understandable was heard. This used to fall through as "(see attachment)" with voice off,
+    // so the model answered an empty question and the reply was never spoken: a silent failure in a
+    // voice conversation. The honest reply needs no model at all, and it is spoken like any other.
+    if (voice && said.isBlank() && atts.all { it.kind == Attachment.Kind.AUDIO } && !busy) {
+      draft.clear()
+      val bn = prefs.answerBengali
+      answerIdentity(
+        if (bn) "ভয়েস মেসেজ" else "Voice message",
+        if (bn) "দুঃখিত, আমি ঠিক শুনতে পাইনি। আরেকবার বলবেন?" else "Sorry, I didn't catch that. Could you say it again?",
+        voice = true,
+      )
+      return
+    }
     // Creator/identity facts should never be left to a small model to guess.
     if (atts.none { it.kind != Attachment.Kind.AUDIO } && !busy) {
       Tutor.identityAnswer(said, prefs.answerBengali || hasBengali(said))?.let { reply ->
@@ -478,8 +491,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     }
     autoFixes = 0
     draft.clear()
-    val docs = atts.filter { it.kind == Attachment.Kind.DOC }
-      .joinToString("\n\n") { Attachments.docForModel(it.name, docTexts.remove(it.path) ?: "") }
+    val docAtts = atts.filter { it.kind == Attachment.Kind.DOC }
+    // The full text, for the harness's read_document tool (the prompt itself only carries the start).
+    val fullDocs = docAtts.associate { it.name to (docTexts[it.path] ?: "") }
+    val docs = docAtts.joinToString("\n\n") { Attachments.docForModel(it.name, docTexts.remove(it.path) ?: "") }
     val ask = said.ifBlank {
       if (isVoiceText) "(I said this out loud. Reply to it directly, briefly, as in a spoken conversation. " +
         "If the clip has no understandable speech — silence, noise, or you cannot tell what was said — " +
@@ -490,6 +505,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     val withDocs = if (docs.isEmpty()) rules else "$docs\n\n$rules"
     val hasAudio = atts.any { it.kind == Attachment.Kind.AUDIO }
     val modelText = if (hasAudio) "(${GemmaEngine.VOICE_RULE})\n\n$withDocs" else withDocs
+    if (fullDocs.isNotEmpty()) harnessDocs[modelText] = fullDocs
     val display = said.ifBlank { if (isVoiceText) "Voice message" else "" }
     val codeProblem = Tutor.looksLikeCodeProblem(ask, hasImage)
     val online = Tools.online(app)
@@ -622,6 +638,117 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
   }
 
   /** The answer job itself, started when the model is free (see [endRun]). */
+  /** The harness loop of the turn in progress, so Stop can reach the model step it is running. */
+  @Volatile private var harnessLoop: com.offlinegemma.app.harness.AgentLoop? = null
+
+  /** Full document text for the harness's read_document tool, by the model text of its turn. */
+  private val harnessDocs = HashMap<String, Map<String, String>>()
+
+  /**
+   * One turn through the agent harness (harness/AgentLoop). The screen, the speaker and the saved chat
+   * see exactly what they saw with the old pipeline: streamed text, tool chips, numbered sources.
+   */
+  private suspend fun runHarnessTurn(
+    answerId: Long,
+    target: ChatRef,
+    asked: String,
+    modelText: String,
+    images: List<ByteArray>,
+    audio: List<ByteArray>,
+    ocrText: String,
+    voice: Boolean,
+  ) {
+    val online = Tools.online(app)
+    val bengali = prefs.answerBengali || hasBengali(asked)
+    val ctx = com.offlinegemma.app.harness.TurnContext(
+      question = asked, bengali = bengali, online = online, webAllowed = prefs.webSearch,
+      pageText = ocrText, documents = harnessDocs.remove(modelText).orEmpty(),
+    )
+    val system = com.offlinegemma.app.harness.PromptBuilder.build(
+      if (voice) com.offlinegemma.app.harness.PromptBuilder.Mode.VOICE else com.offlinegemma.app.harness.PromptBuilder.Mode.CHAT,
+      bengali, online, prefs.webSearch, gemma.canSee, com.offlinegemma.app.harness.Memory.facts(app),
+    )
+    val userText = buildString {
+      append(modelText)
+      if (ocrText.isNotBlank()) {
+        append("\n\n[Text read from the attached photo. Use read_page for exact [Line N] lines.]\n")
+        append(ocrText.take(1500))
+      }
+    }
+    val shownText = StringBuilder()
+    val events = object : com.offlinegemma.app.harness.AgentLoop.Events {
+      private suspend fun show(full: String) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+        val safe = if (bengali) keepBengali(full) else full
+        onAnswerText?.invoke(answerId, safe)
+        update(answerId, target) { it.copy(text = safe) }
+      }
+      override suspend fun text(piece: String) { shownText.append(piece); show(shownText.toString()) }
+      override suspend fun replaceText(full: String) { shownText.setLength(0); shownText.append(full); show(full) }
+      override suspend fun toolStart(call: com.offlinegemma.app.harness.ToolCall) =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+          status = when (call.name) {
+            "study_search" -> "Searching the study files…"
+            "web_search" -> "Searching the web…"
+            "web_fetch" -> "Reading a page…"
+            "calculate" -> "Calculating…"
+            "read_page" -> "Reading the photo…"
+            "read_document" -> "Reading the document…"
+            else -> "Working…"
+          }
+          val detail = call.args.values.firstOrNull()?.toString()?.take(200).orEmpty()
+          update(answerId, target) { it.copy(tools = it.tools + ToolUse(call.name, detail)) }
+        }
+      override suspend fun toolEnd(call: com.offlinegemma.app.harness.ToolCall, result: com.offlinegemma.app.harness.ToolResult, ms: Long) =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+          status = null
+          update(answerId, target) { line ->
+            val i = line.tools.indexOfLast { it.name == call.name && it.ok == null }
+            if (i < 0) line else line.copy(tools = line.tools.toMutableList().also {
+              it[i] = it[i].copy(ok = result.ok, result = result.text.take(2000), ms = ms)
+            })
+          }
+        }
+      override suspend fun status(text: String?) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { status = text }
+      override fun trace(kind: String, detail: String) = AgentTrace.note(kind, detail)
+    }
+    val window = gemma.maxTokens
+    val outcome = gemma.withEngine { engine ->
+      val loop = com.offlinegemma.app.harness.AgentLoop(
+        com.offlinegemma.app.harness.LiteRtModel(engine, window),
+        com.offlinegemma.app.harness.ToolRegistry(com.offlinegemma.app.harness.CoreTools.all(app)),
+        com.offlinegemma.app.harness.DefaultHooks.all(),
+      )
+      harnessLoop = loop
+      try {
+        loop.run(
+          system,
+          com.offlinegemma.app.harness.ContextManager.history(target.lines.dropLast(2), window),
+          com.offlinegemma.app.harness.HInput.User(userText, images, audio),
+          ctx, precise = false, events = events,
+        )
+      } finally {
+        harnessLoop = null
+      }
+    }
+    // The harness used its own conversation; the plain chat (Explain, tutor buttons) needs one back.
+    resumeModel()
+    com.offlinegemma.app.harness.Memory.add(app, ctx.remembered)
+    val text = outcome?.text?.ifBlank { null } ?: if (bengali) "দুঃখিত, এবার উত্তর তৈরি করতে পারিনি। আবার চেষ্টা করুন।"
+      else "Sorry, I couldn't produce an answer this time. Please try again."
+    val plan = ctx.todos
+    update(answerId, target) { line ->
+      line.copy(
+        text = if (bengali) keepBengali(text) else text,
+        sources = ctx.sources.all,
+        tools = if (plan.isEmpty()) line.tools else line.tools + ToolUse(
+          "plan", "${plan.count { it.done }}/${plan.size} done", true,
+          plan.joinToString("\n") { (if (it.done) "✓ " else "○ ") + it.text },
+        ),
+      )
+    }
+    Log.i("ChatController", "harness turn: steps=${outcome?.steps} tools=${outcome?.toolCalls} fixes=${outcome?.fixes} sources=${ctx.sources.all.size}")
+  }
+
   private fun runAnswer(
     target: ChatRef,
     answerId: Long,
@@ -682,6 +809,14 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
               ToolUse("ocr", "read the picture", false, "no readable text")
             })
           }
+        }
+
+        // The agent harness: the AI drives the turn (tools, checks, fixes). Code-test turns keep the old
+        // path for now (they need the run-and-fix cycle that is not a harness tool yet).
+        if (prefs.harness && !testCode) {
+          runHarnessTurn(answerId, target, asked, modelText, images, audio, ocrText, voice)
+          if (!voice) findFigures = answerId to (topic ?: asked)
+          return@launch
         }
 
         val found = sources.toMutableList()
@@ -1023,7 +1158,9 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // model think instead of staring at a spinner. Throttled: every piece would redraw the list.
         gemma.onThought = { piece -> if (voice) Unit else update(answerId) { it.copy(thought = gemma.lastThought.toString()) } }
         // With sources already in hand, the tool-calling instructions only cost room and time.
-        val agent = agentAllowed && webBlock.isBlank()
+        // A study answer key that already settles the question also keeps the tools off: dropping the
+        // web text above re-enabled them, so a settled question could go searching again.
+        val agent = agentAllowed && webBlock.isBlank() && bindingKey == null
         // Recorded because "why did it not use the tool?" is answered here: sources arrive pre-fetched
         // from the planner, and then agent mode is switched OFF — the model is handed the evidence and
         // told to answer, so it never decides anything itself.
@@ -1259,7 +1396,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
               for (c in calls) parts.add("Tool result for ${c.name}:\n" + runTool(answerId, c, topic ?: asked, found).take(2400))
               val results = parts.joinToString("\n\n")
               prompt = "$results\n\nNow answer my question using the tool results above."
-              update(answerId) { it.copy(text = "") }
+              // Only a visible round is cleared. In a buffered rewrite round the screen still shows the
+              // previous answer; clearing it blanked the answer and made the "much shorter" guard
+              // compare against "", so any rewrite was accepted.
+              if (!rewriting) update(answerId) { it.copy(text = "") }
               continue
             }
             if (out.isBlank() && turn > 0 && !nudged) {
@@ -1558,7 +1698,11 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         if (!voice) findFigures = answerId to (topic ?: asked)
         if (testCode) fixCode = testAnswer(answerId, codeFixed)
       } catch (t: Throwable) {
-        update(answerId) { it.copy(done = true, error = friendlyError(t)) }
+        // Stop cancels the job: that is the user's choice, not a failure, so it is not shown as an
+        // error ("…was cancelled") on the answer.
+        if (t !is kotlinx.coroutines.CancellationException) {
+          update(answerId) { it.copy(done = true, error = friendlyError(t)) }
+        }
       } finally {
         update(answerId) { if (it.done) it else it.copy(done = true) }
         busy = false
@@ -1765,8 +1909,11 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       append("definition, a name, or a choice with no calculation.")
     }
     val raw = runCatching { gemma.oneShot(ask, 6) }.getOrDefault("").trim()
-    // oneShot closes the conversation; the answer round needs it back.
-    runCatching { gemma.startChat(history(lines)) }
+    // oneShot closes the conversation; the answer round needs it back — WITHOUT the question being
+    // answered (the last two lines: the question and its empty answer), which the answer round sends
+    // itself. Rebuilding from `lines` sent the question twice, and used the shown chat, not the one
+    // being answered.
+    runCatching { gemma.startChat(history(work.lines.dropLast(2))) }
     val yes = Regex("\\bYES\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw)
     val no = Regex("\\bNO\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw)
     val verdict = when {
@@ -2017,9 +2164,13 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     return buildString {
       append("[Web sources for my message, found just now. They are numbered; cite them by number. ")
       append("Today is ${today()}. Some sources may be old: when they disagree, trust the newest one.]\n")
-      hits.forEachIndexed { i, (s, snip) ->
+      // One numbering for the whole turn. Every block used to restart at [1] while appending to the
+      // same `numbered` list, so after an early search (or a thin-source retry) the answer's [1] linked
+      // to a different page than the one the model read as [1]. The number is the source's position in
+      // `numbered`, which is exactly what Tools.linkCitations resolves.
+      hits.forEach { (s, snip) ->
         numbered.add(s)
-        append("\n[${i + 1}] ${s.title}\n")
+        append("\n[${numbered.size}] ${s.title}\n")
         if (snip.isNotBlank()) append(snip).append("\n")
         read[s.url]?.let { append(it.take(perPage).trim()).append("\n") }
       }
@@ -2099,6 +2250,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
   private fun readBytes(a: Attachment) = runCatching { java.io.File(a.path).readBytes() }.getOrNull()
 
   fun stop() {
+    harnessLoop?.cancel()
     gemma.stop()
     job?.cancel()
     work.lines.lastOrNull()?.let { last -> if (!last.done) update(last.id) { it.copy(done = true) } }

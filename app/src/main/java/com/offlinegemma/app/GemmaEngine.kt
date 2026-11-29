@@ -20,7 +20,9 @@ import com.google.ai.edge.litertlm.ThinkingConfig
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
@@ -48,6 +50,9 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
 
   private var engine: Engine? = null
   private var conversation: Conversation? = null
+
+  /** The side conversation a oneShot is running right now, so Stop can cancel it too. */
+  @Volatile private var side: Conversation? = null
   private val lock = Mutex()
 
   /** Which mode actually loaded, e.g. "GPU + image + audio". */
@@ -192,7 +197,6 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
     think: Boolean = thinking,
     maxTokens: Int? = null,
   ): Flow<String> {
-    val chat = checkNotNull(conversation) { "Model not loaded yet" }
     val parts = buildList<Content> {
       images.forEach { add(Content.ImageBytes(it)) }
       audio.forEach { add(Content.AudioBytes(it)) }
@@ -211,7 +215,13 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
     val promptChars = text.length
     // Thinking is switched per message, so the conversation does not have to be rebuilt (and its
     // whole history re-read) just to reason about one question.
-    return chat.sendMessageAsync(
+    // The stream holds the engine lock for as long as it runs. A side call (oneShot, an exam
+    // explanation, a figure check) used to close the open conversation in the middle of a chat answer,
+    // because only oneShot took the lock; now it waits until the answer has finished.
+    return flow {
+     lock.withLock {
+      val chat = checkNotNull(conversation) { "Model not loaded yet" }
+      emitAll(chat.sendMessageAsync(
       Contents.of(parts),
       maxOutputToken = maxTokens ?: if (think) MAX_OUTPUT_THINKING else MAX_OUTPUT,
       // Only sent when reasoning is actually wanted. Passing a config with enableThinking=false on
@@ -262,8 +272,9 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
           "prefill=${ttft}ms decode=${decodeMs}ms ${tps}tok/s prompt=${promptChars}ch answer=${visible}ch"
         if (think) Log.i(TAG, "reply: raw=${filter?.raw ?: 0} visible=$visible thought=${lastThought.length}" +
           if (visible == 0 && filter != null) " body=<${filter.held().take(160)}> tail=<${lastThought.takeLast(160)}>" else "")
-      }
-      .flowOn(Dispatchers.IO)
+      })
+     }
+    }.flowOn(Dispatchers.IO)
   }
 
   /**
@@ -307,6 +318,8 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
     audio: ByteArray? = null,
     /** The background instruction for this one call; null keeps the defaults below. */
     role: String? = null,
+    /** The longest this side call may run before it is cancelled. */
+    timeoutMs: Long = ONE_SHOT_TIMEOUT_MS,
   ): String = lock.withLock {
     withContext(Dispatchers.IO) {
       val e = engine ?: return@withContext ""
@@ -324,23 +337,51 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
           maxOutputToken = maxOutput,
         ),
       )
+      // A side call is stoppable (Stop cancels it like the chat) and cannot hang a turn: a watchdog
+      // cancels it after [timeoutMs]. A cancelled or failed call answers "", which every caller already
+      // treats as "no answer".
+      side = temp
+      val watchdog = java.util.Timer("oneShot-watchdog", true).apply {
+        schedule(object : java.util.TimerTask() { override fun run() { runCatching { temp.cancelProcess() } } }, timeoutMs)
+      }
       try {
         val parts = buildList {
           if (audio != null) add(Content.AudioBytes(audio))
           if (image != null) add(Content.ImageBytes(image))
           add(Content.Text(prompt))
         }
-        if (parts.size > 1) temp.sendMessage(Contents.of(parts)).toString()
-        else temp.sendMessage(prompt).toString()
+        runCatching {
+          if (parts.size > 1) temp.sendMessage(Contents.of(parts)).toString()
+          else temp.sendMessage(prompt).toString()
+        }.onFailure { Log.w(TAG, "oneShot ended early: ${it.message}") }.getOrDefault("")
       } finally {
+        watchdog.cancel()
+        side = null
         runCatching { temp.close() }
       }
+    }
+  }
+
+  /**
+   * Raw engine access for the agent harness (and its device spike). Runs [block] under the engine
+   * lock on the IO thread, after closing the open chat — the caller owns any conversation it makes and
+   * must close it; the chat is rebuilt by the caller afterwards, as with [oneShot].
+   */
+  internal suspend fun <T> withEngine(block: suspend (Engine) -> T): T? = lock.withLock {
+    withContext(Dispatchers.IO) {
+      val e = engine ?: return@withContext null
+      runCatching { conversation?.close() }
+      conversation = null
+      block(e)
     }
   }
 
   /** "Stop" button. */
   fun stop() {
     runCatching { conversation?.cancelProcess() }
+    // Also the side call in progress (planner, sufficiency check, compaction): Stop used to leave
+    // those running, so the "stopped" turn kept the phone busy for up to a minute.
+    runCatching { side?.cancelProcess() }
   }
 
   fun close() {
@@ -405,6 +446,9 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
     /** Output ceilings. Reasoning tokens come out of the same budget, so thinking needs more room. */
     const val MAX_OUTPUT = 2048
     const val MAX_OUTPUT_THINKING = 2048
+
+    /** Side calls are short questions (YES/NO, a query, a summary); none needs more than this. */
+    const val ONE_SHOT_TIMEOUT_MS = 90_000L
 
     const val SYSTEM =
       "You are Jonaki AI, an offline assistant created and developed by Monarul Islam " +

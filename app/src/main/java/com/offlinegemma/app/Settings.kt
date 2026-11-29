@@ -30,6 +30,16 @@ class Prefs(context: Context) {
     get() = _demos.value
     set(v) { _demos.value = v; sp.edit().putBoolean("demos", v).apply() }
 
+  /**
+   * The new agent harness (harness/AgentLoop): the AI decides each step and calls tools natively,
+   * with app hooks as guard rails. Off by default until the test bench shows it is at least as good
+   * as the old pipeline; the bench turns it on per run.
+   */
+  private val _harness = bool("harness", false)
+  var harness: Boolean
+    get() = _harness.value
+    set(v) { _harness.value = v; sp.edit().putBoolean("harness", v).apply() }
+
   /** Agent mode: Gemma may use tools (web search, run code). */
   private val _agent = bool("agent", true)
   var agent: Boolean
