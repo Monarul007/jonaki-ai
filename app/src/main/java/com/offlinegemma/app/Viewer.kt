@@ -131,7 +131,7 @@ fun Viewer(item: ViewItem, onClose: () -> Unit) {
   val file = remember(item.path) { ownFile(context, item.path) }
   Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
     BackHandler(onBack = onClose)
-    Column(Modifier.fillMaxSize().background(Color(0xFF0B0C10))) {
+    Column(Modifier.fillMaxSize().background(com.offlinegemma.app.ui.Desk.NightBrush)) {
       // Top bar
       Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(item.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -148,7 +148,7 @@ fun Viewer(item: ViewItem, onClose: () -> Unit) {
         }
       }
       // Caption + actions
-      Column(Modifier.fillMaxWidth().background(Color(0xFF14161D)).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
+      Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.28f)).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
         item.caption?.let {
           // Long captions scroll, so the source and licence line is always reachable.
           Text(it, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()).padding(bottom = 8.dp))
@@ -157,10 +157,10 @@ fun Viewer(item: ViewItem, onClose: () -> Unit) {
           TextButton(onClick = {
             if (item.page != null) runCatching { uri.openUri(item.page) }
             else if (file != null) openWith(context, file, item.name)
-          }, enabled = item.page != null || file != null) {
+          }, enabled = item.page != null || file != null, colors = glassButton(), border = glassBorder) {
             Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, tint = Color.White); Spacer(Modifier.width(6.dp)); Text("Open original", color = Color.White)
           }
-          TextButton(onClick = { if (file != null) share(context, file, item.name) }, enabled = file != null) {
+          TextButton(onClick = { if (file != null) share(context, file, item.name) }, enabled = file != null, colors = glassButton(), border = glassBorder) {
             Icon(Icons.Rounded.Share, null, tint = Color.White); Spacer(Modifier.width(6.dp)); Text("Share", color = Color.White)
           }
         }
@@ -168,6 +168,16 @@ fun Viewer(item: ViewItem, onClose: () -> Unit) {
     }
   }
 }
+
+/** A glass pill on the navy viewer, as on the desk hero. */
+@Composable
+private fun glassButton() = androidx.compose.material3.ButtonDefaults.textButtonColors(
+  containerColor = Color.White.copy(alpha = 0.10f),
+  contentColor = Color.White,
+  disabledContainerColor = Color.White.copy(alpha = 0.04f),
+)
+
+private val glassBorder = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
 
 private fun uriFor(context: Context, file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
 

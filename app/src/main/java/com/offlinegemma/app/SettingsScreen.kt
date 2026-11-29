@@ -1,5 +1,8 @@
 package com.offlinegemma.app
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.offlinegemma.app.ui.IconTile
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -229,10 +232,10 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onAbout: () -> Unit, onModelDel
       ) { prefs.demos = it }
 
       Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.Translate, null, tint = MaterialTheme.colorScheme.primary)
+        IconTile(Icons.Rounded.Translate, MaterialTheme.colorScheme.primary, size = 40.dp, iconSize = 20.dp)
         Spacer(Modifier.size(16.dp))
         Column(Modifier.weight(1f)) {
-          Text("Answer language", style = MaterialTheme.typography.bodyLarge)
+          Text("Answer language", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
           Text(
             if (prefs.answerBengali) "Jonaki AI always answers in Bengali (বাংলা)." else "Jonaki AI answers in English (or the language you write in).",
             style = MaterialTheme.typography.bodySmall,
@@ -254,7 +257,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onAbout: () -> Unit, onModelDel
 
       Section("Look")
       Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.DarkMode, null, tint = MaterialTheme.colorScheme.primary)
+        IconTile(Icons.Rounded.DarkMode, MaterialTheme.colorScheme.primary, size = 40.dp, iconSize = 20.dp)
         Spacer(Modifier.size(16.dp))
         SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
           val options = listOf(ThemeChoice.SYSTEM to "Auto", ThemeChoice.LIGHT to "Light", ThemeChoice.DARK to "Dark")
@@ -370,20 +373,21 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onAbout: () -> Unit, onModelDel
 @Composable
 private fun Section(title: String) {
   Text(
-    title,
-    Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 4.dp),
+    title.uppercase(),
+    Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 6.dp),
     style = MaterialTheme.typography.labelLarge,
-    color = MaterialTheme.colorScheme.primary,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    letterSpacing = 0.8.sp,
   )
 }
 
 @Composable
 private fun InfoRow(icon: ImageVector, title: String, body: String) {
   Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-    Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+    IconTile(icon, MaterialTheme.colorScheme.primary, size = 40.dp, iconSize = 20.dp)
     Spacer(Modifier.size(16.dp))
     Column(Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.bodyLarge)
+      Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
       Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
   }
@@ -398,10 +402,10 @@ private fun SwitchRow(icon: ImageVector, title: String, body: String, checked: B
       .padding(horizontal = 24.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+    IconTile(icon, MaterialTheme.colorScheme.primary, size = 40.dp, iconSize = 20.dp)
     Spacer(Modifier.size(16.dp))
     Column(Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.bodyLarge)
+      Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
       Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Spacer(Modifier.size(12.dp))
@@ -416,10 +420,10 @@ private fun ActionRow(icon: ImageVector, title: String, body: String? = null, en
     Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(icon, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = alpha))
+    IconTile(icon, MaterialTheme.colorScheme.primary, size = 40.dp, iconSize = 20.dp, alpha = alpha)
     Spacer(Modifier.size(16.dp))
     Column(Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+      Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
       body?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
   }

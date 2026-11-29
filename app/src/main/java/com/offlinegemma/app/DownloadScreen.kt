@@ -73,7 +73,16 @@ import androidx.compose.ui.unit.dp
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.offlinegemma.app.ModelDownloadWorker.Companion as DL
+import com.offlinegemma.app.ui.Desk
+import com.offlinegemma.app.ui.DeskCard
+import com.offlinegemma.app.ui.DeskHero
+import com.offlinegemma.app.ui.HeroBody
+import com.offlinegemma.app.ui.HeroEyebrow
+import com.offlinegemma.app.ui.HeroStats
+import com.offlinegemma.app.ui.HeroTitle
+import com.offlinegemma.app.ui.IconTile
 import com.offlinegemma.app.ui.LocalExtraColors
+import com.offlinegemma.app.ui.Tabular
 
 /** First launch: a welcome page, then the one-time model download. */
 @Composable
@@ -107,22 +116,24 @@ private fun WelcomePage(onNext: () -> Unit) {
     Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    Spacer(Modifier.height(36.dp))
-    BrandMark(120.dp)
-    Spacer(Modifier.height(20.dp))
-    Text("Your own AI,\nright on this phone", style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(12.dp))
-    Text(
-      "Jonaki AI (জোনাকি, firefly) makes its own light: a small AI model runs right on your phone. No account. No cloud.",
-      style = MaterialTheme.typography.bodyLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      textAlign = TextAlign.Center,
-    )
-    Spacer(Modifier.height(36.dp))
-    Column(Modifier.widthIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-      FeatureRow(Icons.Rounded.Lock, "Private", "Your chats, photos and voice stay on this phone.")
-      FeatureRow(Icons.Rounded.WifiOff, "Works offline", "After one download, no internet is needed.", MaterialTheme.colorScheme.tertiary)
-      FeatureRow(Icons.Rounded.AutoAwesome, "Sees, hears and teaches", "Ask about photos, talk out loud, and learn with live demos.", Color(0xFF7A5AF8))
+    Spacer(Modifier.height(8.dp))
+    DeskHero(Modifier.widthIn(max = 480.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { HeroEyebrow("Jonaki AI · জোনাকি") }
+        BrandMark(64.dp)
+      }
+      Spacer(Modifier.height(6.dp))
+      HeroTitle("Your own AI,\nright on this phone", size = 30)
+      Spacer(Modifier.height(10.dp))
+      HeroBody("Jonaki AI (জোনাকি, firefly) makes its own light: a small AI model runs right on your phone. No account. No cloud.")
+    }
+    Spacer(Modifier.height(18.dp))
+    DeskCard(Modifier.fillMaxWidth().widthIn(max = 480.dp)) {
+      Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        FeatureRow(Icons.Rounded.Lock, "Private", "Your chats, photos and voice stay on this phone.")
+        FeatureRow(Icons.Rounded.WifiOff, "Works offline", "After one download, no internet is needed.", MaterialTheme.colorScheme.tertiary)
+        FeatureRow(Icons.Rounded.AutoAwesome, "Sees, hears and teaches", "Ask about photos, talk out loud, and learn with live demos.", Color(0xFF7A5AF8))
+      }
     }
     Spacer(Modifier.weight(1f).heightIn(min = 32.dp))
     Button(onClick = onNext, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(56.dp)) {
@@ -184,8 +195,12 @@ private fun DownloadPage(prefs: Prefs, onBack: () -> Unit, onModelReady: () -> U
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
-    Text("One-time download", style = MaterialTheme.typography.headlineMedium)
-    Text(
+    DeskHero {
+    HeroEyebrow("Jonaki AI · Setup")
+    Spacer(Modifier.height(10.dp))
+    HeroTitle("One-time download")
+    Spacer(Modifier.height(8.dp))
+    HeroBody(
       when {
         installable.isEmpty() && oversized.isEmpty() ->
           "This phone cannot run Jonaki AI at the moment. There is nothing to download yet."
@@ -195,15 +210,20 @@ private fun DownloadPage(prefs: Prefs, onBack: () -> Unit, onModelReady: () -> U
           "One download and everything works offline. " +
             "This phone can run ${installable.size} model${if (installable.size == 1) "" else "s"}, best first."
       },
-      style = MaterialTheme.typography.bodyLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    Spacer(Modifier.height(18.dp))
+    HeroStats(
+      Triple(formatBytes(ram), "Memory", Color.White),
+      Triple(formatBytes(free), "Free storage", Desk.OnNavyTeal),
+      Triple("${installable.size}", if (installable.size == 1) "Model fits" else "Models fit", Desk.OnNavyViolet),
+    )
+    }
 
     // A model that is on the phone and bigger than this phone is *comfortable* with. Advice only:
     // two identical 7.56 GB phones disagree about E4B — one struggled, one ran it steadily — so the
     // app never claims it "cannot run" or pushes the user to delete it. It is still selectable.
     for (m in oversized) {
-      SoftCard(Modifier.fillMaxWidth()) {
+      DeskCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.WarningAmber, null, tint = MaterialTheme.colorScheme.tertiary)
@@ -262,7 +282,7 @@ private fun DownloadPage(prefs: Prefs, onBack: () -> Unit, onModelReady: () -> U
       }
     }
 
-    SoftCard(Modifier.fillMaxWidth()) {
+    DeskCard(Modifier.fillMaxWidth()) {
       Column(Modifier.padding(vertical = 8.dp)) {
         CheckRow(
           Icons.Rounded.Memory,
@@ -342,13 +362,12 @@ private fun ModelRow(
   onDeletePart: () -> Unit,
 ) {
   val extra = LocalExtraColors.current
-  SoftCard(Modifier.fillMaxWidth()) {
+  DeskCard(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
+        IconTile(
           if (running) Icons.Rounded.CheckCircle else if (installed) Icons.Rounded.SdStorage else Icons.Rounded.CloudDownload,
-          null,
-          tint = MaterialTheme.colorScheme.primary,
+          if (running) extra.ok else MaterialTheme.colorScheme.primary,
         )
         Spacer(Modifier.size(12.dp))
         Text(m.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -399,7 +418,7 @@ private fun ModelRow(
 /** Nothing on this phone fits. Say which number is short, and what to do about it. */
 @Composable
 private fun EmptyFit(ram: Long, free: Long) {
-  SoftCard(Modifier.fillMaxWidth()) {
+  DeskCard(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
@@ -478,11 +497,11 @@ private fun Running(m: ChatModel, info: WorkInfo) {
   val left = p.getLong(DL.KEY_LEFT_MS, -1)
   val pct = bytes.toFloat() / m.SIZE_BYTES
   Row(verticalAlignment = Alignment.Bottom) {
-    Text("${(pct * 100).toInt()}%", style = MaterialTheme.typography.displaySmall)
+    Text("${(pct * 100).toInt()}%", style = MaterialTheme.typography.displaySmall.merge(Tabular))
     Spacer(Modifier.size(12.dp))
     Text(
       "${formatBytes(bytes)} of ${formatBytes(m.SIZE_BYTES)}",
-      style = MaterialTheme.typography.bodyMedium,
+      style = MaterialTheme.typography.bodyMedium.merge(Tabular),
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       modifier = Modifier.padding(bottom = 6.dp),
     )
@@ -493,7 +512,7 @@ private fun Running(m: ChatModel, info: WorkInfo) {
       if (rate > 0) "${formatBytes(rate)}/s" else null,
       if (left > 0) "${formatDuration(left)} left" else null,
     ).joinToString(" · ").ifEmpty { "Starting…" },
-    style = MaterialTheme.typography.bodyMedium,
+    style = MaterialTheme.typography.bodyMedium.merge(Tabular),
   )
   Text(
     "You can leave the app. It keeps downloading in the background.",

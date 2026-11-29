@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -567,12 +568,15 @@ private fun LoadError(message: String, onRetry: () -> Unit, onChooseModel: () ->
   // sent the user closing apps instead.
   val missing = message.contains("not found", ignoreCase = true)
   val tooLarge = message.contains("needs about", ignoreCase = true)
+  Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+  com.offlinegemma.app.ui.DeskCard(Modifier.fillMaxWidth()) {
   Column(
-    Modifier.fillMaxSize().padding(32.dp),
+    Modifier.fillMaxWidth().padding(24.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.Center,
   ) {
-    Text("Jonaki AI could not start", style = MaterialTheme.typography.headlineSmall)
+    com.offlinegemma.app.ui.IconTile(Icons.Rounded.ErrorOutline, MaterialTheme.colorScheme.error, size = 52.dp, iconSize = 26.dp)
+    Spacer(Modifier.height(14.dp))
+    Text("Jonaki AI could not start", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
     Spacer(Modifier.height(8.dp))
     Text(
       when {
@@ -593,10 +597,12 @@ private fun LoadError(message: String, onRetry: () -> Unit, onChooseModel: () ->
     )
     Spacer(Modifier.height(20.dp))
     if (missing || tooLarge) {
-      androidx.compose.material3.Button(onClick = onChooseModel, Modifier.height(48.dp)) { Text("Choose a model") }
+      androidx.compose.material3.Button(onClick = onChooseModel, Modifier.fillMaxWidth().height(52.dp)) { Text("Choose a model") }
     } else {
-      androidx.compose.material3.Button(onClick = onRetry, Modifier.height(48.dp)) { Text("Try again") }
+      androidx.compose.material3.Button(onClick = onRetry, Modifier.fillMaxWidth().height(52.dp)) { Text("Try again") }
     }
+  }
+  }
   }
 }
 
@@ -621,12 +627,24 @@ private fun ChatDrawer(
   fun stopSelecting() { selecting = false; chosen.clear() }
 
   ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-    Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-      BrandMark(36.dp, animate = false)
-      Spacer(Modifier.size(10.dp))
-      Text(if (selecting) "${chosen.size} selected" else "Jonaki AI", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-      if (selecting) {
-        TextButton(onClick = { stopSelecting() }) { Text("Cancel") }
+    com.offlinegemma.app.ui.DeskHero(
+      Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
+      padding = PaddingValues(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 16.dp),
+    ) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        BrandMark(40.dp, animate = false)
+        Spacer(Modifier.size(12.dp))
+        Column(Modifier.weight(1f)) {
+          Text(
+            if (selecting) "${chosen.size} selected" else "Jonaki AI",
+            style = MaterialTheme.typography.titleLarge.merge(com.offlinegemma.app.ui.Tabular),
+            color = Color.White,
+          )
+          if (!selecting) com.offlinegemma.app.ui.HeroEyebrow("জোনাকি · firefly")
+        }
+        if (selecting) {
+          TextButton(onClick = { stopSelecting() }) { Text("Cancel", color = Color.White) }
+        }
       }
     }
     if (!selecting) {
@@ -826,12 +844,23 @@ fun LanguagePill(bengali: Boolean, onChange: (Boolean) -> Unit) {
       else "Answers in English — switch to Bengali"
     },
   ) {
-    Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-      Text(
-        if (bengali) "বাং" else "EN",
-        style = MaterialTheme.typography.labelLarge,
-        maxLines = 1,
-      )
+    Row(Modifier.padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+      listOf(false to "EN", true to "বাং").forEach { (bn, label) ->
+        val on = bn == bengali
+        Box(
+          Modifier.fillMaxHeight().clip(RoundedCornerShape(50))
+            .background(if (on) scheme.primary else Color.Transparent)
+            .padding(horizontal = 10.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (on) scheme.onPrimary else scheme.onSurfaceVariant,
+            maxLines = 1,
+          )
+        }
+      }
     }
   }
 }

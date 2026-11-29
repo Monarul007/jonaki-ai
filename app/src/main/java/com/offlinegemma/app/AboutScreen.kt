@@ -1,5 +1,10 @@
 package com.offlinegemma.app
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -54,13 +59,25 @@ fun AboutScreen(onBack: () -> Unit) {
       Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        BrandMark(88.dp)
-        Text("Jonaki AI", style = MaterialTheme.typography.headlineSmall)
-        Text("জোনাকি · firefly", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      com.offlinegemma.app.ui.DeskHero {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f)) {
+            com.offlinegemma.app.ui.HeroEyebrow("জোনাকি · firefly")
+            Spacer(Modifier.height(8.dp))
+            com.offlinegemma.app.ui.HeroTitle("Jonaki AI")
+          }
+          BrandMark(72.dp)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+          "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+          style = MaterialTheme.typography.labelLarge.merge(com.offlinegemma.app.ui.Tabular),
+          color = Color.White.copy(alpha = 0.86f),
+          modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        )
       }
-      SoftCard(Modifier.fillMaxWidth()) {
+      com.offlinegemma.app.ui.DeskCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text("Developer", style = MaterialTheme.typography.titleMedium)
           Text(
@@ -78,7 +95,7 @@ fun AboutScreen(onBack: () -> Unit) {
           ) { Text("monarul.pro.bd") }
         }
       }
-      SoftCard(Modifier.fillMaxWidth()) {
+      com.offlinegemma.app.ui.DeskCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text("Why “Jonaki”?", style = MaterialTheme.typography.titleMedium)
           Text(
@@ -89,7 +106,7 @@ fun AboutScreen(onBack: () -> Unit) {
           )
         }
       }
-      SoftCard(Modifier.fillMaxWidth()) {
+      com.offlinegemma.app.ui.DeskCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text("Your privacy", style = MaterialTheme.typography.titleMedium)
           Text(
@@ -101,9 +118,9 @@ fun AboutScreen(onBack: () -> Unit) {
           )
         }
       }
-      Text("Open-source licences", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+      com.offlinegemma.app.ui.DeskLabel("Open-source licences", Modifier.padding(top = 12.dp))
       for (n in NOTICES) {
-        SoftCard(Modifier.fillMaxWidth()) {
+        com.offlinegemma.app.ui.DeskCard(Modifier.fillMaxWidth(), elevated = false) {
           Column(Modifier.padding(16.dp)) {
             Text(n.name, style = MaterialTheme.typography.titleSmall)
             Text(n.what, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -126,7 +126,7 @@ fun Answer(
     Row(verticalAlignment = Alignment.CenterVertically) {
       Avatar(thinking = !line.done)
       Spacer(Modifier.width(8.dp))
-      Text("Jonaki AI", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text("Jonaki AI", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
     }
     if (line.tools.isNotEmpty() || line.thought.isNotBlank() || (!line.done && chat?.status != null)) {
       WorkPanel(line, chat?.status)
@@ -261,8 +261,9 @@ private fun FollowupRow(
       val q = questions[i]
       Surface(
         shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+        contentColor = MaterialTheme.colorScheme.primary,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
         modifier = Modifier
           .heightIn(min = 44.dp)
           .widthIn(max = 260.dp)
@@ -286,6 +287,8 @@ private fun FollowupRow(
         modifier = Modifier.heightIn(min = 44.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
         shape = RoundedCornerShape(50),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
       ) { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
     }
   }
@@ -296,7 +299,8 @@ private fun Avatar(thinking: Boolean) {
   val t = rememberInfiniteTransition(label = "avatar")
   val a by t.animateFloat(0.45f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "a")
   Box(
-    Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    Modifier.size(26.dp).clip(CircleShape)
+      .background(Brush.linearGradient(listOf(Brand.Indigo.copy(alpha = 0.18f), Brand.Teal.copy(alpha = 0.14f)))),
     contentAlignment = Alignment.Center,
   ) {
     androidx.compose.foundation.Canvas(Modifier.size(14.dp).alpha(if (thinking) a else 1f)) {
@@ -334,8 +338,9 @@ private fun ExplainPanel(text: String) {
   // "Why this answer" made a page of working look like commentary.
   val isWorking = Regex("(?m)^\\s*STEPS\\s*:").containsMatchIn(text)
   Surface(
-    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-    shape = RoundedCornerShape(12.dp),
+    color = Brand.Teal.copy(alpha = 0.07f),
+    shape = RoundedCornerShape(16.dp),
+    border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Teal.copy(alpha = 0.22f)),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
