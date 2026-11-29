@@ -152,6 +152,32 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     chatReset = scope.launch { runCatching { gemma.startChat(history(shown.lines)) } }
   }
 
+  /**
+   * Runs one side job (a planning step, a summary, a verdict) as a harness sub-agent: its own
+   * session, its own role, no tools, and the chat rebuilt afterwards by [restore] — or, when no
+   * restore is given, by [resumeModel], because the engine holds one conversation at a time and the
+   * job just closed it.
+   *
+   * Serial by construction ([SubAgent] holds a mutex), so two side jobs can never be alive together
+   * on a 4 GB phone.
+   */
+  private suspend fun subAgent(
+    name: String,
+    role: String,
+    prompt: String,
+    maxOutputChars: Int = 600,
+    restore: (suspend () -> Unit)? = null,
+  ): String {
+    val window = gemma.maxTokens
+    return gemma.withEngine { engine ->
+      com.offlinegemma.app.harness.SubAgent(
+        model = com.offlinegemma.app.harness.LiteRtModel(engine, window),
+        restore = { restore?.invoke() ?: resumeModel() },
+        trace = { kind, detail -> AgentTrace.note(kind, detail) },
+      ).run(com.offlinegemma.app.harness.SubAgent.Job(name, role, prompt, maxOutputChars))
+    }.orEmpty()
+  }
+
   private val SELF_INTRO = Regex(
     "(?i)^\\s*jonaki a[i1]\\s*[,—-]?\\s*made by monarul[^\\n]*(\\.|।)\\s*",
   )
@@ -1935,11 +1961,17 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       append("Reply with ONE word: YES if working is needed, NO if the answer is a fact, a ")
       append("definition, a name, or a choice with no calculation.")
     }
-    val raw = runCatching { gemma.oneShot(ask, 6) }.getOrDefault("").trim()
-    // oneShot closes the conversation; the answer round needs it back — WITHOUT the question being
-    // answered (the last two lines: the question and its empty answer), which the answer round sends
-    // itself. Rebuilding from `lines` sent the question twice, and used the shown chat, not the one
-    // being answered.
+    // A sub-agent, so it cannot see the chat or use a tool: this is a one-word verdict. The rebuild
+    // below is the answer round's own, and it drops the question's last two lines because that round
+    // sends the question itself (rebuilding from `lines` sent it twice).
+    val raw = runCatching {
+      subAgent(
+        "arithmetic",
+        "You decide whether a question needs arithmetic. Answer with one word.",
+        ask,
+        maxOutputChars = 24,
+      )
+    }.getOrDefault("").trim()
     runCatching { gemma.startChat(history(work.lines.dropLast(2))) }
     val yes = Regex("\\bYES\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw)
     val no = Regex("\\bNO\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw)
@@ -2074,7 +2106,11 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       }
     }
     val startedAt = System.currentTimeMillis()
-    val raw = runCatching { gemma.oneShot(ask, 90) }.getOrDefault("")
+    // A sub-agent, not a oneShot: its own session, its own role, no tools, and the chat restored even
+    // when it fails. No restore passed here — the plan says whether a sum is coming, and the answer's
+    // conversation must reopen with the tighter arithmetic sampler, which is only known after the
+    // reply is parsed. So the rebuild happens below, once.
+    val raw = runCatching { subAgent("plan", PLANNER_ROLE, ask) }.getOrDefault("")
     val tookMs = System.currentTimeMillis() - startedAt
     status = null
     fun field(name: String) = raw.lineSequence().map { it.trim().trim('*', '`', '-').trim() }
@@ -2086,8 +2122,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       field("CALC")?.trimEnd(';')?.take(300),
       field("CHOICES")?.startsWith("Y", ignoreCase = true) == true,
     )
-    // oneShot closed the chat; reopen it without the turn being answered now. Arithmetic gets the
-    // tighter sampler here, at the one rebuild this turn already needs, so no extra one is paid.
+    // The side job closed the engine's conversation; reopen it without the turn being answered now.
     gemma.startChat(history(before), numeric = plan.calc != null)
     Log.i("ChatController", "plan: search='${plan.query}' calc='${plan.calc}' choices=${plan.choices} (${tookMs} ms)")
     AgentTrace.note(
@@ -2587,6 +2622,15 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
      * ("কত তম" — how many-th) were lost: the search matched "প্রথম" (first) and answered about
      * Tajuddin Ahmad. Naming the script is the cheapest fix; the model still has to hear the words.
      */
+    /**
+     * The planning sub-agent's role. It answers with three labelled lines and nothing else, so the
+     * app reads a plan rather than prose — and because it is a sub-agent it cannot see the chat or
+     * call tools, which is what kept a planning step from wandering into the answer.
+     */
+    const val PLANNER_ROLE =
+      "You plan one answer. You answer with the requested labelled lines and nothing else: no " +
+        "explanation, no greeting, no markdown."
+
     const val TRANSCRIBE_PROMPT =
       "Write down exactly what this voice recording says. " +
         "Write Bengali in Bengali letters — never in English letters (no \"Bangladesh-er\", no " +
