@@ -57,7 +57,9 @@ def push_page(name, rel):
 
 def run_case(case, page_uris, outdir):
     cid = case["id"]
-    payload = {"id": cid, "ask": case["ask"], "web": case.get("web", True)}
+    payload = {"id": cid, "ask": case["ask"], "web": case.get("web", True),
+               # JONAKI_HARNESS=1 answers through the agent harness, =0 through the old pipeline.
+               "harness": os.environ.get("JONAKI_HARNESS", "0") == "1"}
     if case.get("before"):
         payload["before"] = case["before"]
     if case.get("page"):

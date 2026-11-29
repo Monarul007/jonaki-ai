@@ -252,6 +252,12 @@ class ExamController(
     scope.launch {
       var stored = ""
       try {
+        // A chat answer still running uses the model between its rounds too; an explanation started now
+        // would close its conversation in a gap. Wait for it to finish instead.
+        while (app.chat.busy) {
+          step("চ্যাটের উত্তর শেষ হওয়ার অপেক্ষা…", "Waiting for the chat answer…")
+          delay(700)
+        }
         // 1. GATHER
         val refs = mutableListOf<ExamExplain.Reference>()
         q.explain?.takeIf { it.isNotBlank() }?.let {

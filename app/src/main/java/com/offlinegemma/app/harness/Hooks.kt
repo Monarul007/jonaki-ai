@@ -1,0 +1,107 @@
+package com.offlinegemma.app.harness
+
+import com.offlinegemma.app.MathCheck
+
+/**
+ * Claude Code–style hooks: the app's guard rails around an AI-driven loop. A hook never decides what
+ * to answer; it checks STRUCTURE (numbers, citations, alphabet, emptiness, tool hygiene) and, when
+ * something is wrong, tells the model in one sentence so the model fixes it — the same way Claude
+ * Code's Stop / PreToolUse hooks block with a reason. No subject words, no answer wording rules.
+ */
+interface Hook {
+  /** Before a tool runs. A non-null return blocks the call; the text becomes the tool's result. */
+  fun preTool(call: ToolCall, ctx: TurnContext): String? = null
+
+  /** After a tool ran: may trim or annotate the result. */
+  fun postTool(call: ToolCall, result: ToolResult, ctx: TurnContext): ToolResult = result
+
+  /** Before the answer is final. A non-null return is sent to the model as a fix request. */
+  fun onStop(answer: String, ctx: TurnContext): String? = null
+}
+
+/** Shared script detection (one place, instead of five copies across the app). */
+object Script {
+  private fun bengaliChar(c: Char) = c in 'ঀ'..'৿'
+  fun isBengali(text: String) = text.any(::bengaliChar)
+
+  /** Share of letters that are Bengali, ignoring maths markup and [n] citations. */
+  fun bengaliShare(text: String): Double {
+    val plain = text.replace(Regex("""\$[^$]*\$|\\\(.*?\\\)|\[\d+]"""), " ")
+    val letters = plain.filter { it.isLetter() }
+    if (letters.isEmpty()) return 1.0
+    return letters.count(::bengaliChar).toDouble() / letters.length
+  }
+}
+
+/** Web tools when the phone is offline or web search is switched off: say so instead of failing. */
+class OfflineGuard : Hook {
+  override fun preTool(call: ToolCall, ctx: TurnContext): String? {
+    if (call.name !in WEB_TOOLS) return null
+    return when {
+      !ctx.webAllowed -> "Web search is switched off in settings. Answer from the study files or your own knowledge."
+      !ctx.online -> "The phone is offline. Answer from the study files or your own knowledge, and say the facts may be out of date."
+      else -> null
+    }
+  }
+
+  companion object { val WEB_TOOLS = setOf("web_search", "web_fetch") }
+}
+
+/** The same search twice in one turn only costs time: point the model back at what it already has. */
+class DuplicateGuard : Hook {
+  override fun preTool(call: ToolCall, ctx: TurnContext): String? {
+    if (call.name !in setOf("web_search", "study_search")) return null
+    val key = call.name + ":" + call.arg("query").lowercase().replace(Regex("\\s+"), " ")
+    return if (!ctx.searched.add(key)) "You already ran this exact search; use the results above, or search different words." else null
+  }
+}
+
+/** Tool output is trimmed so one big page cannot push the conversation out of the window. */
+class ResultBudget(private val maxChars: Int = 2400) : Hook {
+  override fun postTool(call: ToolCall, result: ToolResult, ctx: TurnContext): ToolResult =
+    if (result.text.length <= maxChars) result else result.copy(text = result.text.take(maxChars) + "\n…(trimmed)")
+}
+
+/** Never show an empty bubble. */
+class EmptyAnswerHook : Hook {
+  override fun onStop(answer: String, ctx: TurnContext): String? =
+    if (answer.isBlank()) "Your reply was empty. Answer my question now, in a few clear sentences." else null
+}
+
+/** Arithmetic stated in the answer is re-checked by the app (MathCheck); a wrong line is sent back. */
+class MathHook : Hook {
+  override fun onStop(answer: String, ctx: TurnContext): String? {
+    val wrong = runCatching { MathCheck.wrongClaims(answer) }.getOrDefault(emptyList())
+    if (wrong.isEmpty()) return null
+    return "Some arithmetic in your answer is wrong: " + wrong.take(3).joinToString("; ") {
+      "${it.expression} is ${fmt(it.actual)}, not ${fmt(it.stated)}"
+    } + ". Fix these lines (use the calculate tool if you need to) and give the corrected answer."
+  }
+
+  private fun fmt(v: Double) = if (v == Math.rint(v)) v.toLong().toString() else "%.4f".format(v).trimEnd('0').trimEnd('.')
+}
+
+/** Every [n] must be a source the model actually read this turn. */
+class CitationHook : Hook {
+  override fun onStop(answer: String, ctx: TurnContext): String? {
+    val cited = Regex("""\[(\d{1,2})(?:\s*,\s*(\d{1,2}))*]""").findAll(answer)
+      .flatMap { m -> m.value.trim('[', ']').split(',').mapNotNull { it.trim().toIntOrNull() } }.toSet()
+    val bad = cited.filterNot { ctx.sources.exists(it) }
+    if (bad.isEmpty()) return null
+    val have = ctx.sources.all.size
+    return "Your answer cites " + bad.joinToString { "[$it]" } + ", which " +
+      (if (have == 0) "do not exist: you read no web sources, so remove the numbers." else "do not exist: only [1]–[$have] were read. Fix or remove them.")
+  }
+}
+
+/** A Bengali question gets a Bengali answer (names and formulas may stay Latin). */
+class LanguageHook : Hook {
+  override fun onStop(answer: String, ctx: TurnContext): String? =
+    if (ctx.bengali && answer.isNotBlank() && Script.bengaliShare(answer) < 0.5) {
+      "The question is in Bengali. Write the whole answer in Bengali (names and formulas may stay as they are)."
+    } else null
+}
+
+object DefaultHooks {
+  fun all(): List<Hook> = listOf(OfflineGuard(), DuplicateGuard(), ResultBudget(), EmptyAnswerHook(), MathHook(), CitationHook(), LanguageHook())
+}

@@ -86,6 +86,26 @@ rotation/screens never reload the 2.6 GB model.
 
 ---
 
+## Agent harness (`harness/`, behind Settings → "New agent (preview)", `prefs.harness`)
+
+Claude Code's loop on the phone. The AI decides each step; the app only guards.
+
+| Piece | File | Role |
+|---|---|---|
+| Model contract | `Model.kt` | `ModelPort`/`ModelSession`: open(system, history, tools) → send(input) → text or tool calls. No LiteRT types, so the loop is JVM-testable. |
+| LiteRT adapter | `LiteRtModel.kt` | NATIVE tool calling (`ConversationConfig.tools`, `automaticToolCalling = false`, `Content.ToolResponse`). One conversation per turn, reused across steps. |
+| Loop | `AgentLoop.kt` | send → run tool calls (PreTool hooks, 45 s limit, PostTool hooks) → send results → … ≤ 6 steps → Stop hooks → ≤ 2 hidden fix rounds (a much shorter rewrite is rejected). `cancel()` for Stop. |
+| Tools | `CoreTools.kt` | study_search, web_search (reads top 2 pages), web_fetch, calculate, run_code, read_page (OCR lines), read_document (full text), todo_write, memory_update. Tools never throw: failures are results the model reads. |
+| Hooks | `Hooks.kt` | OfflineGuard, DuplicateGuard, ResultBudget (PreTool/PostTool); EmptyAnswer, MathHook (MathCheck), CitationHook ([n] must exist), LanguageHook (Bengali question → Bengali answer) (Stop). Structure only — no subject words. |
+| Sources | `ToolKit.kt` `SourceBook` | One numbering per turn; [n] always links to the page read as [n]. |
+| Prompt, context, memory | `Context.kt` | `PromptBuilder` (identity + tool guidance + date/online/language/voice + memory), `ContextManager` (history = user's words + answers, newest first, ≤ 40% of the window), `Memory` (`files/memory.md`, shown in Settings). |
+| Bridge | `ChatController.runHarnessTurn` | Streams to screen + speaker, tool chips, sources, plan chip; `resumeModel()` after. Code-test turns still use the old path. |
+
+Bench: `JONAKI_HARNESS=1 python -I evals/run_evals.py …` (0 = old pipeline). Trace: `adb logcat -s AgentStep` (OPEN / STEP n / TOOL / HOOK / FIX / LIMIT).
+Phase-0 spike (`harness/HarnessSpike.kt`, `--ez harness_spike true`): native calls correct for calculate / study_search (Bengali) / web_search, none for a poem; `Conversation.clone()` isolated; `ResponseFormat.json` needs `enableResponseFormat = true`.
+
+---
+
 ## Hard-won constraints — do not regress these
 
 1. **Never launch `ACTION_IMAGE_CAPTURE` for photos.** On Xiaomi/Redmi, MIUI's

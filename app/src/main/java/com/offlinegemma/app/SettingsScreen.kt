@@ -227,6 +227,29 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onAbout: () -> Unit, onModelDel
         "Live science demos with sliders in tutor answers." + if (ModelInfo.slow(context, prefs.usableModel())) " Slow on this phone (a few minutes each)." else "",
         prefs.demos,
       ) { prefs.demos = it }
+      SwitchRow(
+        Icons.Rounded.Build, "New agent (preview)",
+        "Jonaki AI decides by itself when to search the study files, the web or the calculator, and checks its answer before showing it. Being tested.",
+        prefs.harness,
+      ) { prefs.harness = it }
+
+      // What the agent remembers about the student (harness/Memory): shown, and deletable, here.
+      var memory by remember { mutableStateOf(com.offlinegemma.app.harness.Memory.facts(context)) }
+      Section("What Jonaki knows about me")
+      if (memory.isEmpty()) {
+        InfoRow(Icons.Rounded.Psychology, "Nothing yet", "When you tell Jonaki AI your class, your exam or your language, it remembers it here for later chats.")
+      } else {
+        memory.forEach { fact ->
+          ActionRow(Icons.Rounded.Psychology, fact, "Tap to forget this") {
+            com.offlinegemma.app.harness.Memory.remove(context, fact)
+            memory = com.offlinegemma.app.harness.Memory.facts(context)
+          }
+        }
+        ActionRow(Icons.Rounded.Build, "Forget everything", "Clears all of the above.") {
+          com.offlinegemma.app.harness.Memory.clear(context)
+          memory = emptyList()
+        }
+      }
 
       Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.Translate, null, tint = MaterialTheme.colorScheme.primary)
