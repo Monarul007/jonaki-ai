@@ -1115,7 +1115,15 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
           // If the planner comes back with a different query, that one is used instead (the planner's
           // judgement is the more careful one); the wasted early search costs no wall time because it
           // ran during the planning wait.
-          val earlySearch = if (canSearch && topic.length >= 12) {
+          //
+          // A plain expression ("what is 17% of 2350?") is not worth searching at all: the answer is
+          // one arithmetic step, and the pages fetched for it are only noise the model then tries to
+          // reconcile with its own working.
+          //
+          // This is a hint that decides only whether to PRE-FETCH, never whether the answer needs
+          // work: the planner still makes that call, and if the hint is wrong the planner's own query
+          // is searched below as usual. So a wrong hint costs a little latency, never correctness.
+          val earlySearch = if (canSearch && topic.length >= 12 && !Tutor.looksNumeric(topic, null)) {
             async {
               runCatching {
                 researchWeb(answerId, topic, topic, numbered, found, 1300)
@@ -1184,6 +1192,19 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
               planQueryUsed = plan.query
               researchWeb(answerId, topic, plan.query, numbered, found, if (knowledge.isNotBlank()) 1300 else 2100)
             }
+          } else if (numericQ) {
+            // A calculation is worked out, not looked up. The early search was started before the
+            // planner said this was a sum, so its pages are not evidence for the answer and would
+            // only give the model something to copy a number from. Drop it from the screen too, or
+            // the chip says "Searched" for a search the answer never used — and drop the sources, so
+            // the answer cannot cite a page it did not read.
+            if (early.isNotBlank() || earlySearch != null) {
+              AgentTrace.note("PLAN", "search dropped: this is a calculation")
+              update(answerId) { line -> line.copy(tools = line.tools.filterNot { t -> t.name == "web_search" }) }
+              found.clear()
+              numbered.clear()
+            }
+            ""
           } else if (early.isNotBlank()) {
             // No planner query at all: the early result is the only evidence there is.
             early

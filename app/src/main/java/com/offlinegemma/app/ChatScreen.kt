@@ -123,6 +123,9 @@ fun ChatScreen(
   var sheet by rememberSaveable { mutableStateOf(false) }
   var viewing by remember { mutableStateOf<ViewItem?>(null) }
   var cameraOpen by rememberSaveable { mutableStateOf(false) }
+  // The photo waiting to be cropped. Not saved across process death on purpose: a bitmap is large,
+  // and coming back to a Retake is better than a black screen.
+  var shot by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
   var focusComposer by remember { mutableStateOf(0) }
   // Once a second while a background step runs, so "Checking…" never looks frozen.
   var clock by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -324,8 +327,19 @@ fun ChatScreen(
   }
   if (cameraOpen) {
     CameraCapture(
-      onPhoto = { bitmap -> chat.addBitmap(bitmap, "Photo"); cameraOpen = false },
+      onPhoto = { bitmap -> shot = bitmap; cameraOpen = false },
       onClose = { cameraOpen = false },
+    )
+  }
+  // Straight from the camera into the crop step: a page photographed off a desk carries the margin
+  // and whatever else was in frame, and every pixel spent on those is resolution the text does not
+  // get. Full photo, Retake and Skip are all one tap away, so this is never a dead end.
+  shot?.let { photo ->
+    CropPhoto(
+      photo = photo,
+      onDone = { cropped -> shot = null; chat.addBitmap(cropped, "Photo") },
+      onSkip = { shot = null; chat.addBitmap(photo, "Photo") },
+      onRetake = { shot = null; cameraOpen = true },
     )
   }
   }
