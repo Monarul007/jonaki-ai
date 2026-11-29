@@ -106,6 +106,10 @@ class MainActivity : ComponentActivity() {
         android.util.Log.i("Ocr", "ocr_test result:\n" + Ocr.readText(this@MainActivity, copy.path))
       }
     }
+    // Vision-only test: `--ez ocr_off true` sends the picture to the model with no text reading,
+    // `--ez ocr_off false` restores it. Measures what the model's own eyes do with a page.
+    intent.getStringExtra("ocr_off")?.let { v -> Ocr.disabled = v.toBoolean() }
+    if (intent.hasExtra("ocr_off")) android.util.Log.i("Ocr", "ocr_off=${Ocr.disabled}")
     // Test bench (mobile/evals): `--es eval_case eval_case.json` (a file in the app's files dir).
     intent.getStringExtra("eval_case")?.let { src -> runEvalCase(src) }
     // Harness phase-0 spike (native tool calls, clone, JSON verdicts): logs under tag HarnessSpike.
@@ -220,6 +224,8 @@ class MainActivity : ComponentActivity() {
       val id = root.getString("id")
       // The bench runs the same case through the old pipeline or the agent harness (JONAKI_HARNESS=1).
       if (root.has("harness")) app.prefs.harness = root.optBoolean("harness")
+      // JONAKI_OCR=0 benches the model's own vision with no text reading at all.
+      if (root.has("ocr")) Ocr.disabled = !root.optBoolean("ocr", true)
       while (!chat.canSend()) kotlinx.coroutines.delay(500)
       app.prefs.webSearch = root.optBoolean("web", true)
       chat.newChat()

@@ -51,6 +51,15 @@ class TurnContext(
   val webAllowed: Boolean,
   /** OCR text of the attached photo, as "[Line N] …" lines, or "" when there is no photo. */
   val pageText: String,
+  /**
+   * Reads the attached photo's text if the model asks for it and the app has not read it yet.
+   * The model's vision works at a capped resolution (~2500 patches), so dense option grids can be
+   * missed where a heading is read fine — this is the escape hatch for exactly those cases, and it
+   * costs nothing when the model never asks. A null result means "no text could be read".
+   */
+  val pageTextOnDemand: (suspend () -> String)? = null,
+  /** What read_page has produced so far this turn, so a second call does not read the page again. */
+  var readPageText: String = "",
   /** Full extracted text of attached documents, by name. */
   val documents: Map<String, String>,
   val sources: SourceBook = SourceBook(),

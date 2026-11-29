@@ -21,6 +21,10 @@ object PromptBuilder {
     webAllowed: Boolean,
     canSee: Boolean,
     memory: List<String>,
+    /** True when the phone's text reader supplied the photo's text, so read_page has lines to give. */
+    pageText: Boolean = false,
+    /** True when a picture is attached and the model must use its own eyes on it. */
+    hasPhoto: Boolean = false,
   ): String = buildString {
     append(GemmaEngine.SYSTEM).append("\n\n")
     append("How you work: you can call tools, and you decide when. ")
@@ -28,7 +32,10 @@ object PromptBuilder {
     append(if (online && webAllowed) "Use web_search for current facts (people in office, news, prices, results) and cite results like [1]. "
            else "There is no web search right now; say when a fact may be out of date. ")
     append("Use calculate for every piece of arithmetic instead of working it out in your head. ")
-    append("Use read_page or read_document when the student attached a photo or a document. ")
+    append("Use read_document when the student attached a document. ")
+    if (pageText) append("The photo's text was read for you: use read_page for its exact [Line N] lines. ")
+    else if (hasPhoto) append("A photo is attached: read the picture itself. If small print, options or a table " +
+      "are hard to make out, call read_page to get the page as text. ")
     append("For a request with several parts, write a short plan with todo_write first and tick parts off. ")
     append("When the student tells you a lasting fact about themselves (class, exam, language), save it with memory_update. ")
     append("Do not call tools for greetings, opinions or writing tasks such as poems or translations. ")

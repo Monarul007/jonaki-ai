@@ -68,7 +68,15 @@ object Ocr {
   @Volatile var lastConfidence: Int = -1
     private set
 
+  /**
+   * Developer test only: read nothing, so the picture goes to the model alone. This separates what
+   * the model actually sees (its own vision) from what the phone's text reader supplied, which is
+   * the only way to tell whether the OCR pass is helping or quietly doing all the work.
+   */
+  @Volatile var disabled: Boolean = false
+
   suspend fun readText(context: Context, path: String): String = lock.withLock {
+    if (disabled) return@withLock ""
     overrideText?.let { return@withLock numberLines(it.trim()) }
     withContext(Dispatchers.IO) {
       runCatching {

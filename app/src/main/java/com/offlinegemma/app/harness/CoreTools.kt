@@ -141,10 +141,23 @@ class ReadPageTool : JonakiTool {
     ),
   )
 
-  override fun available(ctx: TurnContext) = ctx.pageText.isNotBlank()
+  // Offered whenever a photo exists: the model may want the printed text the picture is too
+  // coarse to resolve (a dense option grid), and the app reads it only if asked.
+  override fun available(ctx: TurnContext) = ctx.pageText.isNotBlank() || ctx.pageTextOnDemand != null
 
   override suspend fun run(call: ToolCall, ctx: TurnContext): ToolResult {
-    val lines = ctx.pageText.lines()
+    // Nothing was read up front: read it now, once, and keep it on the context for the next call.
+    val text = ctx.pageText.ifBlank {
+      ctx.readPageText.ifBlank { ctx.pageTextOnDemand?.invoke().orEmpty() }
+    }.also { ctx.readPageText = it }
+    if (text.isBlank()) {
+      return ToolResult(
+        "No text could be read from the photo. Read the picture itself.",
+        ok = false,
+        chip = "no page text",
+      )
+    }
+    val lines = text.lines()
     val from = call.arg("from_line").toDoubleOrNull()?.toInt()?.coerceAtLeast(1) ?: 1
     val to = call.arg("to_line").toDoubleOrNull()?.toInt()?.coerceAtMost(lines.size) ?: lines.size
     val part = lines.filter { l ->

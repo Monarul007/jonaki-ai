@@ -657,16 +657,36 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     audio: List<ByteArray>,
     ocrText: String,
     voice: Boolean,
+    /** The photos' files on disk, so read_page can read one on demand. */
+    imagePaths: List<String> = emptyList(),
   ) {
     val online = Tools.online(app)
     val bengali = prefs.answerBengali || hasBengali(asked)
     val ctx = com.offlinegemma.app.harness.TurnContext(
       question = asked, bengali = bengali, online = online, webAllowed = prefs.webSearch,
       pageText = ocrText, documents = harnessDocs.remove(modelText).orEmpty(),
+      // Only offered when the app did not read the photo already (i.e. this phone can see).
+      pageTextOnDemand = if (imagePaths.isNotEmpty() && ocrText.isBlank()) {
+        {
+          val text = imagePaths.mapNotNull { p ->
+            Ocr.readText(app, p).takeIf { it.length >= 12 }
+          }.joinToString("\n\n")
+          if (text.isNotBlank()) {
+            val worst = Ocr.lastConfidence
+            lowReadQuality = worst in 0..54
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+              update(answerId, target) { it.copy(tools = it.tools + ToolUse("ocr", "read the picture", true, text.take(2000))) }
+            }
+          }
+          text
+        }
+      } else null,
     )
     val system = com.offlinegemma.app.harness.PromptBuilder.build(
       if (voice) com.offlinegemma.app.harness.PromptBuilder.Mode.VOICE else com.offlinegemma.app.harness.PromptBuilder.Mode.CHAT,
       bengali, online, prefs.webSearch, gemma.canSee, com.offlinegemma.app.harness.Memory.facts(app),
+      pageText = ocrText.isNotBlank(),
+      hasPhoto = images.isNotEmpty(),
     )
     val userText = buildString {
       append(modelText)
@@ -788,11 +808,15 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         val images = if (gemma.canSee) imageAtts.mapNotNull { readBytes(it) } else emptyList()
         val audio = if (gemma.canHear) attachments.filter { it.kind == Attachment.Kind.AUDIO }.mapNotNull { readBytes(it) } else emptyList()
 
-        // Read the text in the picture on the phone (Bengali + English) whenever a picture is sent.
-        // Without vision this is all the model gets; with vision it gets both, because the small
-        // model's own look at a page (shrunk to a fixed size) could not read small print at all.
+        // The model's own eyes come first. Measured on a real 2208x2800 Bengali page it read the
+        // script, the Bengali digits and the ²³⁵U notation, and solved the arithmetic itself; the
+        // phone's text reader is only needed when this phone did not load the image backend, or
+        // when the page turned out to have no readable text at all.
+        //
+        // Reading the page costs ~1,300 characters of prompt on every turn, which is what made the
+        // prefill slow enough to fail on a GPU-limited model — so it is a fallback, not a first pass.
         var ocrText = ""
-        if (imageAtts.isNotEmpty()) {
+        if (imageAtts.isNotEmpty() && !gemma.canSee) {
           status = "Reading the text in the picture…"
           var worst = 100
           ocrText = imageAtts.mapNotNull { a ->
@@ -814,7 +838,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // The agent harness: the AI drives the turn (tools, checks, fixes). Code-test turns keep the old
         // path for now (they need the run-and-fix cycle that is not a harness tool yet).
         if (prefs.harness && !testCode) {
-          runHarnessTurn(answerId, target, asked, modelText, images, audio, ocrText, voice)
+          runHarnessTurn(
+            answerId, target, asked, modelText, images, audio, ocrText, voice,
+            imagePaths = imageAtts.map { it.ocrPath ?: it.path },
+          )
           if (!voice) findFigures = answerId to (topic ?: asked)
           return@launch
         }

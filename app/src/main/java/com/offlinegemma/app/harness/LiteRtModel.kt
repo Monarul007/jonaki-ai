@@ -45,13 +45,17 @@ class LiteRtModel(private val engine: Engine, override val windowTokens: Int) : 
   }
 
   override suspend fun open(system: String, history: List<HMessage>, tools: List<ToolSpec>, precise: Boolean): ModelSession {
+    // Half the window for the answer, never more than MAX_OUTPUT. A fixed ceiling either truncates
+    // a long Bengali answer (the 260-character cut) or, on a small-window model, leaves too little
+    // room for the prompt and fails outright.
+    val output = (windowTokens / 2).coerceIn(512, MAX_OUTPUT)
     val config = ConversationConfig(
       systemInstruction = Contents.of(system),
       initialMessages = history.map { if (it.role == HMessage.Role.USER) Message.user(it.text) else Message.model(it.text) },
       tools = tools.map { tool(declare(it)) },
       samplerConfig = if (precise) PRECISE else NORMAL,
       automaticToolCalling = false,
-      maxOutputToken = MAX_OUTPUT,
+      maxOutputToken = output,
     )
     val conv = runCatching { engine.createConversation(config) }.getOrElse {
       // A history that does not fit: start without it rather than fail the turn (ContextManager
@@ -63,7 +67,7 @@ class LiteRtModel(private val engine: Engine, override val windowTokens: Int) : 
           tools = tools.map { tool(declare(it)) },
           samplerConfig = if (precise) PRECISE else NORMAL,
           automaticToolCalling = false,
-          maxOutputToken = MAX_OUTPUT,
+          maxOutputToken = output,
         ),
       )
     }
@@ -107,7 +111,14 @@ class LiteRtModel(private val engine: Engine, override val windowTokens: Int) : 
 
   companion object {
     private const val TAG = "LiteRtModel"
-    private const val MAX_OUTPUT = 2048
+    /**
+     * Output ceiling for one step. It cannot be guessed in characters: Bengali costs roughly one
+     * token per glyph, and a LaTeX-heavy line like `$\text{}^{235}\text{U}$` spends several tokens
+     * per visible character. Measured on E4B, 2048 tokens produced only 260 visible characters, so
+     * the answer was being cut off mid-formula and read as a "short answer" rather than a stop.
+     * [safety] keeps prompt + output inside the model's window.
+     */
+    private const val MAX_OUTPUT = 4096
     private val NORMAL = SamplerConfig(topK = 40, topP = 0.9, temperature = 0.7)
     private val PRECISE = SamplerConfig(topK = 20, topP = 0.9, temperature = 0.4)
   }

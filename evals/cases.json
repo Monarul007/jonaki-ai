@@ -3,7 +3,8 @@
   "pages": {
     "chem_clean": "pages/chem_clean.png",
     "chem_scan": "pages/chem_textbook_scan.png",
-    "electrolysis_small": "pages/electrolysis_small.png"
+    "electrolysis_small": "pages/electrolysis_small.png",
+    "bn_exam": "pages/bn_exam_hires.png"
   },
   "cases": [
     {
@@ -159,6 +160,11 @@
     {"id": "gp_wc_2026", "ask": "Who won the 2026 FIFA World Cup?", "must_search": true, "points": [], "manual_fact_check": true},
     {"id": "gp_followup_wife", "before": ["Who wrote the national anthem of Bangladesh?"], "ask": "In which year was he born?", "points": [{"point": "1861 (Tagore)", "any": ["1861", "১৮৬১"]}], "search_terms": ["Tagore", "Rabindranath", "রবীন্দ্রনাথ", "1861", "born"]},
     {"id": "gp_ambiguous_mercury", "ask": "How hot is Mercury?", "points": [{"point": "the planet: about 430 °C day side", "any": ["430", "427", "800"]}, {"point": "very cold at night (about -180 °C)", "any": ["-180", "−180", "-173", "−173", "-290", "night"]}]},
-    {"id": "gp_code_python", "ask": "Write a Python function that checks if a word is a palindrome.", "must_not_search": true, "points": [{"point": "a def", "any": ["def "]}, {"point": "reverses the string", "any": ["[::-1]", "reversed"]}]}
+    {"id": "gp_code_python", "ask": "Write a Python function that checks if a word is a palindrome.", "must_not_search": true, "points": [{"point": "a def", "any": ["def "]}, {"point": "reverses the string", "any": ["[::-1]", "reversed"]}]},
+
+    {"id": "bn_vision_mcq1", "page": "bn_exam", "web": false, "ask": "এই পৃষ্ঠার বহুনির্বাচনি ১ নং প্রশ্নের উত্তর কোনটি? শুধু বিকল্পটি লেখো।", "points": [{"point": "answers nuclear-change option", "any": ["নিউক্লিয়াসের পরিবর্তন", "নিউক্লিয়াস", "nucleus", "গ)"]}]},
+    {"id": "bn_vision_neutron", "page": "bn_exam", "web": false, "ask": "এই পৃষ্ঠায় ২ নং প্রশ্নে ২৩৫U এর নিউট্রন সংখ্যা কত? সংখ্যাটি লেখো।", "points": [{"point": "gives 143 neutrons", "any": ["১৪৩", "143"]}]},
+    {"id": "bn_vision_iron", "page": "bn_exam", "web": false, "ask": "৩ নং প্রশ্ন অনুযায়ী লোহার মরিচা কোন ধরনের পরিবর্তন?", "points": [{"point": "says chemical change", "any": ["রাসায়নিক", "chemical"]}]},
+    {"id": "bn_vision_ga", "page": "bn_exam", "web": false, "ask": "এই পৃষ্ঠার (গ) নং প্রশ্নের উত্তর দাও।", "points": [{"point": "calls it a nuclear reaction", "any": ["নিউক্লিয়াস", "nuclear"]}, {"point": "fission / nucleus splits", "any": ["ভাঙন", "fission", "বিভাজন"]}]}
   ]
 }
