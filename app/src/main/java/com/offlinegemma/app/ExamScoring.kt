@@ -222,29 +222,4 @@ object ExamScoring {
     "bcs" -> 0.5
     else -> 0.0
   }
-
-  /**
-   * The prompt that asks the model to justify a keyed answer.
-   *
-   * A 2B model asked why an answer is right will happily invent a reason, so the prompt states the
-   * answer as given rather than asking for it, forbids drifting onto a neighbouring fact, and
-   * allows a refusal - which the caller shows as "no explanation" instead of fabricating one.
-   */
-  fun explainPrompt(q: ExamQuestion, bengali: Boolean): String = buildString {
-    val labels = if (isBengali(q.text)) listOf("ক", "খ", "গ", "ঘ") else listOf("A", "B", "C", "D")
-    append("Exam question: ").append(q.text.take(600)).append("\n")
-    q.options.take(4).forEachIndexed { i, text -> append("(").append(labels[i]).append(") ").append(text).append("\n") }
-    if (q.answer in q.options.indices) {
-      append("\nCorrect answer: (").append(labels[q.answer]).append(") ").append(q.options[q.answer]).append("\n")
-    }
-    append("\nIn 2-3 short sentences say why that answer is correct and, where it helps, why the ")
-    append("closest wrong option is wrong. Use only what the question and the options themselves ")
-    append("contain. Do not add a different fact about the topic. If you cannot justify it simply ")
-    append("and correctly, reply with exactly: CANNOT_EXPLAIN\n")
-    if (bengali) append("Write in Bengali, in simple words.") else append("Write in English.")
-  }
-
-  /** True when the model declined rather than answering, or said nothing at all. */
-  fun declined(explanation: String): Boolean =
-    explanation.isBlank() || explanation.contains("CANNOT_EXPLAIN", ignoreCase = true)
 }

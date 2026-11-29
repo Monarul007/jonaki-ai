@@ -175,23 +175,6 @@ class ExamScoringTest {
     assertNull(ExamScoring.mock(emptyList(), "bcs", 10, 10, 1))
   }
 
-  @Test
-  fun theExplanationPromptStatesTheAnswerAndAllowsRefusal() {
-    val prompt = ExamScoring.explainPrompt(question(1, 2), bengali = true)
-
-    assertTrue(prompt.contains("Correct answer: (গ)"))
-    assertTrue(prompt.contains("CANNOT_EXPLAIN"))
-    assertTrue(prompt.contains("Write in Bengali"))
-  }
-
-  @Test
-  fun aRefusalIsRecognisedInAnyCase() {
-    assertTrue(ExamScoring.declined(""))
-    assertTrue(ExamScoring.declined("   "))
-    assertTrue(ExamScoring.declined("cannot_explain"))
-    assertFalse(ExamScoring.declined("কারণ রেখা দুই তলের ছেদ।"))
-  }
-
   private fun paper(id: String, questions: List<ExamQuestion>) = ExamPaper(
     id = id,
     title = id,

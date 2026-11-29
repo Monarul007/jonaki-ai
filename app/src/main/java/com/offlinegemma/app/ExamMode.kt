@@ -133,6 +133,9 @@ private fun num(value: Int, bengali: Boolean): String {
 
 /** One decimal place in the current script: 0.5 -> "০.৫". */
 private fun num(value: Double, bengali: Boolean): String {
+  // The sign is handled once: -0.5 used to print as "0.-5", because 0 carries no sign and the
+  // remainder of a negative number is negative.
+  if (value < 0) return "−" + num(-value, bengali)
   if (value == value.toLong().toDouble()) return num(value.toLong().toInt(), bengali)
   val tenths = Math.round(value * 10).toInt()
   return num(tenths / 10, bengali) + "." + num(tenths % 10, bengali)
@@ -147,7 +150,7 @@ private fun groupDigits(value: Int, bengali: Boolean): String {
 
 /** The brand gradient button: the one primary action on a screen. */
 @Composable
-private fun AuroraButton(
+internal fun AuroraButton(
   text: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
@@ -391,6 +394,7 @@ private fun ExamListScreen(exam: ExamController, onExit: () -> Unit) {
 
       if (!loading && papers.isNotEmpty()) {
         item { SectionLabel(t("প্রশ্নপত্র", "Question papers")) }
+        item { ExamPresetCard(exam, papers, bengali) }
         item { BuildMockCard(exam, papers, categories, category, bengali) }
 
         if (categories.size > 1) {
@@ -1055,8 +1059,8 @@ private fun ExplanationCard(exam: ExamController, q: ExamQuestion, mathColors: M
   val bengali = exam.bengali
   fun t(bn: String, en: String) = if (bengali) bn else en
   val scheme = MaterialTheme.colorScheme
-  val generated = exam.explanationFor(q)
-  val asked = exam.explanationAsked(q)
+  val generated = exam.modelExplanation(q)
+  val qBengali = ExamExplain.bengaliFor(q)
 
   Surface(
     Modifier.fillMaxWidth(),
@@ -1076,21 +1080,29 @@ private fun ExplanationCard(exam: ExamController, q: ExamQuestion, mathColors: M
         )
       }
       Spacer(Modifier.height(10.dp))
-      when {
+      val note = q.explain?.takeIf { it.isNotBlank() }
+      // Labels follow the QUESTION's language, like the explanation itself.
+      fun tq(bn: String, en: String) = if (qBengali) bn else en
+      if (note != null) {
         // Paper explanations carry the same maths as the questions, so they take the same
         // renderer rather than printing TeX.
+        Text(Markdown.inline(note, mathColors), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(6.dp))
+        Text(tq("প্রশ্নপত্রের ব্যাখ্যা", "From the paper"), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+      }
+      when {
         !generated.isNullOrBlank() -> {
           Text(Markdown.inline(generated, mathColors), style = MaterialTheme.typography.bodyMedium)
           Spacer(Modifier.height(8.dp))
           Text(
-            if (q.explain != null) t("প্রশ্নপত্রের ব্যাখ্যা", "From the paper")
-            else t("মডেলের ব্যাখ্যা", "Written by the model"),
+            tq("মডেলের ব্যাখ্যা · উত্তরকীর সাথে মিলিয়ে দেখা", "Written by the model · checked against the key"),
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
           )
         }
-        asked -> Text(
-          t("এই প্রশ্নের ব্যাখ্যা পাওয়া যায়নি।", "No explanation available for this question."),
+        generated != null -> Text(
+          tq("এই প্রশ্নের নির্ভরযোগ্য ব্যাখ্যা পাওয়া যায়নি।", "No reliable explanation found for this question."),
           style = MaterialTheme.typography.bodyMedium,
           color = scheme.onSurfaceVariant,
         )
@@ -1104,14 +1116,20 @@ private fun ExplanationCard(exam: ExamController, q: ExamQuestion, mathColors: M
             if (exam.explaining) {
               CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp, color = Color.White)
               Spacer(Modifier.width(9.dp))
-              Text(t("লিখছে…", "Writing…"))
+              Text(exam.explainStep ?: tq("লিখছে…", "Writing…"))
             } else {
-              Text(t("কেন এই উত্তর?", "Why this answer?"))
+              Text(
+                if (note != null) tq("সহজ করে বুঝিয়ে দাও", "Explain it simply")
+                else tq("কেন এই উত্তর?", "Why this answer?"),
+              )
             }
           }
           Spacer(Modifier.height(8.dp))
           Text(
-            t("উত্তরকী সঠিক; ব্যাখ্যাটি মডেল লিখবে।", "The key is correct; the model writes the reason."),
+            tq(
+              "উত্তরকী সঠিক; মডেল পাঠ্য ফাইল ও ওয়েব দেখে কারণ লিখবে, তারপর যাচাই করবে।",
+              "The key is correct; the model looks it up in the study files and the web, writes the reason, then checks it.",
+            ),
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
           )

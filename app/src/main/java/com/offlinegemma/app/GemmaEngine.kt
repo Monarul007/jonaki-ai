@@ -305,12 +305,14 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
     maxOutput: Int = 220,
     image: ByteArray? = null,
     audio: ByteArray? = null,
+    /** The background instruction for this one call; null keeps the defaults below. */
+    role: String? = null,
   ): String = lock.withLock {
     withContext(Dispatchers.IO) {
       val e = engine ?: return@withContext ""
       runCatching { conversation?.close() }
       conversation = null
-      val role = when {
+      val role = role ?: when {
         audio != null -> "You write down what a short voice recording says, word for word."
         image != null -> "You check pictures for a textbook."
         else -> "You summarise conversations briefly."

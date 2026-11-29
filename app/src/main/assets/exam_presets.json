@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "_note": "Default practice-test settings for Bangladeshi job exams, researched 2026-11-29. Circulars change: every number here can be edited in the app, and this file can be updated without touching code. 'match' lists the subject LABELS a section draws from (as written in exam.pack); it is data about labels, not about question content.",
+  "presets": [
+    {
+      "id": "bcs50",
+      "nameBn": "বিসিএস প্রিলিমিনারি (৫০তম সিলেবাস)",
+      "nameEn": "BCS Preliminary (50th syllabus)",
+      "pool": ["bcs"],
+      "minutes": 120,
+      "negative": 0.5,
+      "passPercent": 0,
+      "noteBn": "২০০ নম্বর, ২ ঘণ্টা, প্রতি ভুলে ০.৫ কাটা। ৫০তম বিসিএস থেকে নতুন নম্বর বণ্টন।",
+      "noteEn": "200 marks, 2 hours, 0.5 cut per wrong answer. New split from the 50th BCS.",
+      "source": "https://en.prothomalo.com/youth/employment/lr0bgxb7cr",
+      "sections": [
+        {"bn": "বাংলা ভাষা ও সাহিত্য", "en": "Bangla language and literature", "count": 30, "match": ["বাংলা", "bangla", "bengali"]},
+        {"bn": "ইংরেজি ভাষা ও সাহিত্য", "en": "English language and literature", "count": 30, "match": ["ইংরেজি", "english"]},
+        {"bn": "বাংলাদেশ বিষয়াবলি", "en": "Bangladesh affairs", "count": 25, "match": ["বাংলাদেশ", "bangladesh"]},
+        {"bn": "আন্তর্জাতিক বিষয়াবলি", "en": "International affairs", "count": 25, "match": ["আন্তর্জাতিক", "international"]},
+        {"bn": "গাণিতিক যুক্তি", "en": "Mathematical reasoning", "count": 20, "match": ["গাণিতিক", "গণিত", "math"]},
+        {"bn": "নৈতিকতা, মূল্যবোধ ও সুশাসন", "en": "Ethics, values and good governance", "count": 15, "match": ["নৈতিকতা", "সুশাসন", "ethics", "governance"]},
+        {"bn": "সাধারণ বিজ্ঞান", "en": "General science", "count": 15, "match": ["বিজ্ঞান", "science"]},
+        {"bn": "কম্পিউটার ও তথ্যপ্রযুক্তি", "en": "Computer and IT", "count": 15, "match": ["কম্পিউটার", "তথ্যপ্রযুক্তি", "computer", "ict"]},
+        {"bn": "মানসিক দক্ষতা", "en": "Mental ability", "count": 15, "match": ["মানসিক", "mental"]},
+        {"bn": "ভূগোল, পরিবেশ ও দুর্যোগ ব্যবস্থাপনা", "en": "Geography, environment and disaster management", "count": 10, "match": ["ভূগোল", "পরিবেশ", "দুর্যোগ", "geography", "environment"]}
+      ]
+    },
+    {
+      "id": "ntrca",
+      "nameBn": "শিক্ষক নিবন্ধন (এনটিআরসিএ) প্রিলিমিনারি",
+      "nameEn": "NTRCA teacher registration (preliminary)",
+      "pool": ["ntrca", "bcs"],
+      "minutes": 60,
+      "negative": 0.25,
+      "passPercent": 40,
+      "noteBn": "১০০ নম্বর, ১ ঘণ্টা, প্রতি ভুলে ০.২৫ কাটা (১৯তম বিজ্ঞপ্তি), পাস ৪০%।",
+      "noteEn": "100 marks, 1 hour, 0.25 cut per wrong answer (19th circular), pass mark 40%.",
+      "source": "https://ntrcateletalk.com/ntrca-circular/",
+      "sections": [
+        {"bn": "বাংলা", "en": "Bangla", "count": 25, "match": ["বাংলা", "bangla", "bengali"]},
+        {"bn": "ইংরেজি", "en": "English", "count": 25, "match": ["ইংরেজি", "english"]},
+        {"bn": "গণিত", "en": "Mathematics", "count": 25, "match": ["গণিত", "গাণিতিক", "math"]},
+        {"bn": "সাধারণ জ্ঞান", "en": "General knowledge", "count": 25, "match": ["সাধারণ জ্ঞান", "বাংলাদেশ", "আন্তর্জাতিক", "general knowledge", "bangladesh", "international", "বিজ্ঞান", "science"]}
+      ]
+    },
+    {
+      "id": "primary",
+      "nameBn": "প্রাথমিক সহকারী শিক্ষক নিয়োগ",
+      "nameEn": "Primary assistant teacher recruitment",
+      "pool": ["ntrca", "bcs"],
+      "minutes": 80,
+      "negative": 0.25,
+      "passPercent": 40,
+      "noteBn": "৮০ নম্বর, প্রতি ভুলে ০.২৫ কাটা। সাম্প্রতিক বছরগুলোতে ৭৫–৯০ প্রশ্নও হয়েছে; সময় বিজ্ঞপ্তি দেখে বদলে নিন।",
+      "noteEn": "80 marks, 0.25 cut per wrong answer. Recent years had 75 to 90 questions; check the circular for the time.",
+      "source": "https://educationsinbd.com/dpe-exam-syllabus-mark-distribution/",
+      "sections": [
+        {"bn": "বাংলা", "en": "Bangla", "count": 20, "match": ["বাংলা", "bangla", "bengali"]},
+        {"bn": "ইংরেজি", "en": "English", "count": 20, "match": ["ইংরেজি", "english"]},
+        {"bn": "গণিত", "en": "Mathematics", "count": 20, "match": ["গণিত", "গাণিতিক", "math"]},
+        {"bn": "সাধারণ জ্ঞান", "en": "General knowledge", "count": 20, "match": ["সাধারণ জ্ঞান", "বাংলাদেশ", "আন্তর্জাতিক", "general knowledge", "bangladesh", "international", "বিজ্ঞান", "science"]}
+      ]
+    },
+    {
+      "id": "bank",
+      "nameBn": "ব্যাংক নিয়োগ (সমন্বিত / বাংলাদেশ ব্যাংক) প্রিলিমিনারি",
+      "nameEn": "Bank jobs (combined / Bangladesh Bank) preliminary",
+      "pool": ["bcs", "ntrca"],
+      "minutes": 60,
+      "negative": 0.25,
+      "passPercent": 0,
+      "noteBn": "১০০ নম্বর, প্রায় ১ ঘণ্টা, প্রতি ভুলে ০.২৫ কাটা। বিষয় বণ্টন পদভেদে বদলায়।",
+      "noteEn": "100 marks, about 1 hour, 0.25 cut per wrong answer. The subject split differs by post.",
+      "source": "https://www.shikkhaweb.com/en/bank-job/mark-distribution",
+      "sections": [
+        {"bn": "বাংলা", "en": "Bangla", "count": 25, "match": ["বাংলা", "bangla", "bengali"]},
+        {"bn": "ইংরেজি", "en": "English", "count": 25, "match": ["ইংরেজি", "english"]},
+        {"bn": "গণিত", "en": "Mathematics", "count": 20, "match": ["গণিত", "গাণিতিক", "math"]},
+        {"bn": "সাধারণ জ্ঞান", "en": "General knowledge", "count": 20, "match": ["সাধারণ জ্ঞান", "বাংলাদেশ", "আন্তর্জাতিক", "general knowledge", "bangladesh", "international"]},
+        {"bn": "কম্পিউটার ও আইসিটি", "en": "Computer and ICT", "count": 10, "match": ["কম্পিউটার", "তথ্যপ্রযুক্তি", "computer", "ict"]}
+      ]
+    }
+  ]
+}

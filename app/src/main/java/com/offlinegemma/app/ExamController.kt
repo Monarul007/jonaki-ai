@@ -41,6 +41,8 @@ class ExamController(
     private set
   var saving by mutableStateOf(false)
     private set
+  private val TAG = "ExamController"
+
   var explaining by mutableStateOf(false)
     private set
   var saved by mutableStateOf(store.list())
@@ -230,40 +232,103 @@ class ExamController(
    * `gemma.oneShot` closes the open conversation, so the chat is rebuilt afterwards exactly as
    * ChatController does - otherwise the next chat answer would run on a closed conversation.
    */
+  /** What the explainer is doing right now, for the button ("Searching the web…"); null when idle. */
+  var explainStep: String? by mutableStateOf(null)
+    private set
+
+  /**
+   * Explains the keyed answer of the question on screen. See [ExamExplain] for the four steps and why.
+   * The paper's own note, when there is one, is shown as it is and also handed to the model as a
+   * reference; this runs only when the student asks for the model's explanation.
+   */
   fun explain() {
     val a = attempt ?: return
     val q = currentQuestion() ?: return
-    if (q.explain != null || a.explanations.containsKey(q.n) || explaining) return
+    if (a.explanations.containsKey(q.n) || explaining) return
     explaining = true
+    val bn = ExamExplain.bengaliFor(q)
+    val shown = paper?.labels
+    fun step(bnText: String, enText: String) { explainStep = if (bn) bnText else enText }
     scope.launch {
-      val ask = ExamScoring.explainPrompt(q, bengali = bengali)
-      val out = withContext(Dispatchers.IO) {
-        runCatching { app.gemma.oneShot(ask, 260) }.getOrDefault("")
+      var stored = ""
+      try {
+        // 1. GATHER
+        val refs = mutableListOf<ExamExplain.Reference>()
+        q.explain?.takeIf { it.isNotBlank() }?.let {
+          refs += ExamExplain.Reference(if (bn) "প্রশ্নপত্রের ব্যাখ্যা" else "The paper's note", it.take(600))
+        }
+        val query = ExamExplain.searchQuery(q)
+        step("পাঠ্য ফাইলে খুঁজছে…", "Searching study files…")
+        val study = withContext(Dispatchers.IO) {
+          runCatching { Knowledge.search(app, query, 2) }.getOrDefault(emptyList())
+        }
+        study.forEach { p -> refs += ExamExplain.Reference(p.title.ifBlank { "Study file" }.take(80), p.text.take(400)) }
+        if (app.prefs.webSearch && Tools.online(app)) {
+          step("ওয়েবে খুঁজছে…", "Searching the web…")
+          val web = runCatching { Tutor.webSearch(query, 4) }.getOrNull()
+          if (web != null) {
+            val hits = web.sources.zip(web.snippets + List(web.sources.size) { "" })
+              .filter { it.first.url.startsWith("http") }.take(2)
+            // The best result's page, for when its snippet is too short to carry the reason.
+            val page = hits.firstOrNull()?.let { (s, _) ->
+              runCatching {
+                kotlinx.coroutines.withTimeout(12_000) { Tools.webFetch(app, s.url, query, 600) }
+              }.getOrNull()
+            }
+            hits.forEachIndexed { i, (s, snippet) ->
+              val body = if (i == 0 && page != null && Tools.usablePage(page.text)) "$snippet ${page.text}" else snippet
+              if (body.isNotBlank()) refs += ExamExplain.Reference(s.title.ifBlank { s.url }.take(80), body.take(500), s.url)
+            }
+          }
+        }
+        Log.i(TAG, "explain q${q.n}: ${refs.size} references (${study.size} study, bengali=$bn)")
+
+        // 2. WRITE, 3. CHECK (one rewrite with the objection), 4. LANGUAGE
+        var draft = ""
+        var objection: String? = null
+        for (round in 0..1) {
+          step("লিখছে…", "Writing…")
+          draft = withContext(Dispatchers.IO) {
+            runCatching { app.gemma.oneShot(ExamExplain.writePrompt(q, refs, objection, shown), 420, role = ExamExplain.ROLE) }
+              .getOrDefault("")
+          }.trim()
+          if (ExamExplain.declined(draft)) break
+          step("যাচাই করছে…", "Checking…")
+          val reply = withContext(Dispatchers.IO) {
+            runCatching { app.gemma.oneShot(ExamExplain.checkPrompt(q, draft, shown), 60, role = ExamExplain.ROLE) }
+              .getOrDefault("")
+          }
+          val verdict = ExamExplain.parseVerdict(reply)
+          Log.i(TAG, "explain q${q.n} round $round check: ${reply.take(120).replace('\n', ' ')}")
+          if (verdict == null || verdict.ok) { objection = null; break }
+          objection = verdict.reason.ifBlank { "it does not support the official key" }
+        }
+        if (!ExamExplain.declined(draft) && objection == null && ExamExplain.wrongLanguage(q, draft)) {
+          step("বাংলায় লিখছে…", "Rewriting in Bengali…")
+          val again = withContext(Dispatchers.IO) {
+            runCatching { app.gemma.oneShot(ExamExplain.bengaliRewritePrompt(draft), 420, role = ExamExplain.ROLE) }
+              .getOrDefault("")
+          }.trim()
+          if (again.isNotBlank() && !ExamExplain.wrongLanguage(q, again)) draft = again
+        }
+        // A draft the checker rejected twice is not shown: a confident wrong reason teaches the wrong
+        // thing, and "no explanation" is truthful. Remembered as empty so it is not retried forever.
+        stored = if (ExamExplain.declined(draft) || objection != null) "" else ExamExplain.finish(draft, refs, bn)
+        Log.i(TAG, "explain q${q.n}: ${if (stored.isEmpty()) "declined (objection=$objection)" else "${stored.length} chars"}")
+      } catch (t: Throwable) {
+        Log.w(TAG, "explain failed for q${q.n}", t)
+      } finally {
+        app.chat.resumeModel()
+        explaining = false
+        explainStep = null
       }
-      app.chat.resumeModel()
-      val text = out.trim()
-      explaining = false
-      if (ExamScoring.declined(text)) {
-        // Remembered as empty: a question that cannot be justified should not be asked again and
-        // again, and "no explanation" is a truthful answer where an invented one is not.
-        attempt = attempt?.copy(explanations = (attempt?.explanations ?: emptyMap()) + (q.n to ""))
-      } else {
-        attempt = attempt?.copy(explanations = (attempt?.explanations ?: emptyMap()) + (q.n to text))
-      }
+      attempt = attempt?.copy(explanations = (attempt?.explanations ?: emptyMap()) + (q.n to stored))
       persist()
     }
   }
 
-  fun explanationFor(q: ExamQuestion): String? {
-    val a = attempt ?: return null
-    if (q.explain != null) return q.explain
-    return a.explanations[q.n]
-  }
-
-  fun explanationAsked(q: ExamQuestion): Boolean {
-    val a = attempt ?: return false
-    return q.explain != null || a.explanations.containsKey(q.n)
-  }
+  /** The model's checked explanation; "" = asked and declined; null = not asked yet. */
+  fun modelExplanation(q: ExamQuestion): String? = attempt?.explanations?.get(q.n)
 
   private fun persist() {
     val a = attempt ?: return
