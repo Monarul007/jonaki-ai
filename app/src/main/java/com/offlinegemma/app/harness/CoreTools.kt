@@ -70,7 +70,11 @@ class WebSearchTool(private val app: Context) : JonakiTool {
       val page = pages[s.url]?.takeIf { it.ok }?.text?.takeIf { Tools.usablePage(it) }?.take(700).orEmpty()
       "[$n] ${s.title}\n$snip\n$page".trim()
     }
-    return ToolResult("Web results for '$q' (today is ${today()}; prefer the newest when they disagree):\n\n$body", ok = true, chip = "${hits.size} results")
+    // The reminder sits in the result, not only the system prompt: on the emulator the model read
+    // DuckDuckGo results without the answer and replied "not stated in the search results" instead of
+    // trying jina_search. A small model follows what it has just read far better than a rule from the start.
+    val next = if (JinaSearchTool.offered(ctx)) "\n\nIf these results do not contain the answer, call jina_search with different words before answering." else ""
+    return ToolResult("Web results for '$q' (today is ${today()}; prefer the newest when they disagree):\n\n$body$next", ok = true, chip = "${hits.size} results")
   }
 }
 
@@ -88,6 +92,12 @@ class JinaSearchTool : JonakiTool {
   )
 
   override fun available(ctx: TurnContext) = ctx.online && ctx.webAllowed && Jina.hasKey
+
+  companion object {
+    /** Worth suggesting after a web_search: available, and not already tried this turn. */
+    fun offered(ctx: TurnContext) =
+      ctx.online && ctx.webAllowed && Jina.hasKey && ctx.searched.none { it.startsWith("jina_search:") }
+  }
 
   override suspend fun run(call: ToolCall, ctx: TurnContext): ToolResult {
     val q = call.arg("query").ifBlank { ctx.question }.take(200)
