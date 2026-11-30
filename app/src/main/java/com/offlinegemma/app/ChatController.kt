@@ -1448,10 +1448,15 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             roundStart = System.currentTimeMillis()
             AgentTrace.round(turn + 1, prompt, 0)
             val flow = gemma.send(prompt, if (first) images else emptyList(), if (first) audio else emptyList(), think = thinkNow, maxTokens = cap)
-              .catch { e -> update(answerId) { it.copy(error = friendlyError(e)) } }
+              // A stop we asked for (the stall guard, the time ceiling, the Stop button) arrives here as a
+              // cancellation; it is not an error to show under the answer ("Parent job is Cancelling").
+              .catch { e -> if (e !is kotlinx.coroutines.CancellationException) update(answerId) { it.copy(error = friendlyError(e)) } }
+            // Stopped when it stalls, not when it is long: a fixed 5-minute ceiling cut a steadily
+            // written compound-interest answer on every slow-phone run. Hidden reasoning while the
+            // model thinks counts as progress. The overall ceilings stay as a last resort.
             val limit = if (rewriting) ROUND_TIMEOUT_MS else FIRST_TIMEOUT_MS
             kotlinx.coroutines.withTimeout(limit) {
-              flow.collect { piece ->
+              StallGuard.collect(flow, FIRST_TOKEN_MS, STALL_MS, progress = { gemma.lastThought.length }) { piece ->
                 out += piece
                 // A review/verification rewrite is buffered off-screen; the first answer stays visible.
                 if (!rewriting) {
@@ -1466,8 +1471,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
                 }
               }
             }
-          } catch (t: kotlinx.coroutines.TimeoutCancellationException) {
+          } catch (t: Exception) {
+            if (t !is kotlinx.coroutines.TimeoutCancellationException && t !is StallException) throw t
             // A stuck round must not hang the chat: stop the model and keep the best answer so far.
+            Log.i("ChatController", "answer round stopped: ${t.message}")
             gemma.stop()
             status = null
             // The visible answer was cut mid-sentence: say so instead of passing it off as complete.
@@ -2801,8 +2808,13 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     const val WEB_PAGE_TIMEOUT_MS = 20_000L
     /** Extra look-up/rewrite rounds after the first answer (the refusal retry counts as one). */
     const val MAX_RESEARCH_ROUNDS = 3
-    const val FIRST_TIMEOUT_MS = 300_000L
-    const val ROUND_TIMEOUT_MS = 180_000L
+    /** Last-resort ceilings; the real guard is [StallGuard] (nothing new for [STALL_MS]). */
+    const val FIRST_TIMEOUT_MS = 900_000L
+    const val ROUND_TIMEOUT_MS = 300_000L
+    /** Reading a long prompt on a slow phone's processor, before the first word or thought. */
+    const val FIRST_TOKEN_MS = 180_000L
+    /** Once it has started, a minute with nothing new written or thought means it is stuck. */
+    const val STALL_MS = 60_000L
     /**
      * Output ceiling for a multiple-choice answer: the option, then a short reason. The observed
      * failure was the opposite of terse — two NTRCA options questions ran to 331 s and 409 s because

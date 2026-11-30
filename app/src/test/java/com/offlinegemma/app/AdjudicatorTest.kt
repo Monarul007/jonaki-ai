@@ -119,6 +119,14 @@ class AdjudicatorTest {
     assertNull(Adjudicator.enforce("(ক) অবনী\n\nঅবনী অর্থ পৃথিবী।", key, q, bengali = true))
   }
 
+  /** The 1956 question: the key was bound, the model wrote nothing, and the student got "sorry". */
+  @Test fun aBlankAnswerWithABoundKeyShowsTheKey() {
+    val q = "পাকিস্তান সরকার কত সালে বাংলাকে অন্যতম রাষ্ট্রভাষা হিসেবে স্বীকৃতি দেয়? (ক) ১৯৫২ (খ) ১৯৫৪ (গ) ১৯৫৬ (ঘ) ১৯৬২"
+    val key = Adjudicator.Key("১৯৫৬", "পাকিস্তান সরকার কত সালে বাংলাকে অন্যতম রাষ্ট্রভাষা হিসেবে স্বীকৃতি দেয়?")
+    val fixed = Adjudicator.enforce("", key, q, bengali = true)!!
+    assertTrue(fixed, fixed.startsWith("(গ) ১৯৫৬"))
+  }
+
   @Test fun optionsMatchTheKeyWhateverTheCapitals() {
     val q = "What is the antonym of 'honorary'? (a) salaried (b) voluntary (c) respected (d) official"
     val key = Adjudicator.answerKey(p("প্রশ্ন: The antonym of ‘Honorary’ is– ক) Literary খ) Honorable গ) Salaried ঘ) Official উত্তর: Salaried"))!!
