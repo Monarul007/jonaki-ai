@@ -118,16 +118,37 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
           modelPath = modelFile.path, backend = Backend.GPU(), visionBackend = Backend.GPU(),
           maxNumTokens = maxTokens, cacheDir = cache, speculativeDecodingConfig = mtp,
         ),
+        // Pictures on the processor when the GPU cannot hold them. Without this, a phone under 8 GB
+        // whose GPU failed fell straight to text-only and could not read a photo at all (the
+        // emulator is such a phone). Audio stays out, as on the GPU, for the same memory reason.
+        "CPU + image" to EngineConfig(
+          modelPath = modelFile.path, backend = Backend.CPU(), visionBackend = Backend.CPU(),
+          maxNumTokens = maxTokens, cacheDir = cache, speculativeDecodingConfig = mtp,
+        ),
       ) + attempts.filter { "audio" !in it.first }
     } else attempts
-    // Try the mode that worked last time first, so a phone doesn't re-try failing modes every launch.
-    val ordered = tried.sortedByDescending { it.first == prefs.lastMode }
+    // Best mode first, skipping the ones that already failed on this phone for this model and app
+    // version — including one that was loading when the process died ([LoadPlan]).
+    val scope = LoadPlan.scope(model.name, BuildConfig.VERSION_CODE)
+    val interrupted = prefs.loadingMode
+    if (interrupted != null) {
+      Log.w(TAG, "The app died while loading '$interrupted'; skipping that mode")
+      if (interrupted.startsWith("$scope|")) {
+        prefs.failedModes = LoadPlan.recordFailure(prefs.failedModes, scope, interrupted.removePrefix("$scope|"))
+      }
+      prefs.loadingMode = null
+    }
+    val names = LoadPlan.order(tried.map { it.first }, prefs.failedModes, interrupted, scope)
+    val ordered = names.mapNotNull { n -> tried.firstOrNull { it.first == n } }
+    Log.i(TAG, "load order: $names")
     var lastError: Throwable? = null
     for ((name, config) in ordered) {
       val candidate = Engine(config)
       try {
         val start = System.currentTimeMillis()
+        prefs.loadingMode = "$scope|$name"
         candidate.initialize()
+        prefs.loadingMode = null
         engine = candidate
         mode = name
         prefs.lastMode = name
@@ -140,6 +161,8 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
         return name
       } catch (t: Throwable) {
         Log.w(TAG, "Load failed with $name, trying next", t)
+        prefs.loadingMode = null
+        prefs.failedModes = LoadPlan.recordFailure(prefs.failedModes, scope, name)
         lastError = t
         runCatching { candidate.close() }
       }

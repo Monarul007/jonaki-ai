@@ -112,10 +112,24 @@ class Prefs(context: Context) {
     get() = _onboarded.value
     set(v) { _onboarded.value = v; sp.edit().putBoolean("onboarded", v).apply() }
 
-  /** The load mode that worked last time, tried first next time. */
+  /** The load mode that worked last time (shown for diagnosis; the order comes from [LoadPlan]). */
   var lastMode: String?
     get() = sp.getString("last_mode", null)
     set(v) = sp.edit().putString("last_mode", v).apply()
+
+  /** Engine modes that failed to load, as "model|version|mode" ([LoadPlan]). */
+  var failedModes: Set<String>
+    get() = sp.getStringSet("failed_modes", emptySet()).orEmpty().toSet()
+    set(v) = sp.edit().putStringSet("failed_modes", v).apply()
+
+  /**
+   * The mode being loaded right now ("model|version|mode"), cleared when the load returns. Still set
+   * at the next launch means the process died loading it. Written with commit(), not apply(): a
+   * low-memory kill can arrive before an async write reaches the disk.
+   */
+  var loadingMode: String?
+    get() = sp.getString("loading_mode", null)
+    set(v) { sp.edit().putString("loading_mode", v).commit() }
 
   /**
    * Which model to run. Saved by name so an unknown value (a model removed from the app) falls back
