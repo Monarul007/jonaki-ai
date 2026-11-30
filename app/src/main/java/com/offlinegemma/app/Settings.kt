@@ -63,7 +63,7 @@ class Prefs(context: Context) {
 
   /**
    * The user's own Jina AI key (jina.ai). Turns on Jina search as the fallback after DuckDuckGo and
-   * the agent's jina_search tool, and lifts the page reader's rate limit. Kept only in the app's
+   * is used only when DuckDuckGo fails or finds nothing; it also lifts the page reader's rate limit. Kept only in the app's
    * private settings; never logged, never sent anywhere but Jina.
    */
   private val _jinaKey = mutableStateOf(sp.getString("jina_key", "").orEmpty())

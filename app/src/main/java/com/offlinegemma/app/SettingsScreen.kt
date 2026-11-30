@@ -225,8 +225,8 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onAbout: () -> Unit, onModelDel
       SwitchRow(Icons.Rounded.Build, "Tools (agent mode)", "Jonaki AI may search the web and test code to give better answers.", prefs.agent) { prefs.agent = it }
       SwitchRow(
         Icons.Rounded.Language, "Web search",
-        "The only thing that uses the internet. Your question is sent to DuckDuckGo, and to Jina AI when a page " +
-          "will not open or you add a Jina key below.",
+        "The only thing that uses the internet. Your question is sent to DuckDuckGo. Jina AI is used only when " +
+          "DuckDuckGo fails or a page will not open.",
         prefs.webSearch,
       ) { prefs.webSearch = it }
       if (prefs.webSearch) JinaKeyRow(prefs)
@@ -428,8 +428,8 @@ private fun InfoRow(icon: ImageVector, title: String, body: String) {
 }
 
 /**
- * The user's own Jina AI key. With it, Jina search backs up DuckDuckGo and the agent can run a deeper
- * search; without it only Jina's page reader is used (free, slower limit). Shown masked once saved.
+ * The user's own Jina AI key. With it, Jina search runs only when DuckDuckGo fails or finds nothing;
+ * without it only Jina's page reader is used (free, slower limit). Shown masked once saved.
  */
 @Composable
 private fun JinaKeyRow(prefs: Prefs) {
@@ -441,8 +441,8 @@ private fun JinaKeyRow(prefs: Prefs) {
     Column(Modifier.weight(1f)) {
       Text("Jina AI key (optional)", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
       Text(
-        if (saved.isBlank()) "Backup search when DuckDuckGo finds nothing. Get a free key at jina.ai and paste it here."
-        else "Saved (…${saved.takeLast(4)}). Used when DuckDuckGo does not find the answer.",
+        if (saved.isBlank()) "Backup search, used only when DuckDuckGo fails or finds nothing. Get a free key at jina.ai and paste it here."
+        else "Saved (…${saved.takeLast(4)}). Used only when DuckDuckGo fails or finds nothing.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )

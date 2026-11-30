@@ -50,13 +50,13 @@ class OfflineGuard : Hook {
     }
   }
 
-  companion object { val WEB_TOOLS = setOf("web_search", "web_fetch", "jina_search") }
+  companion object { val WEB_TOOLS = setOf("web_search", "web_fetch") }
 }
 
 /** The same search twice in one turn only costs time: point the model back at what it already has. */
 class DuplicateGuard : Hook {
   override fun preTool(call: ToolCall, ctx: TurnContext): String? {
-    if (call.name !in setOf("web_search", "jina_search", "study_search")) return null
+    if (call.name !in setOf("web_search", "study_search")) return null
     val key = call.name + ":" + call.arg("query").lowercase().replace(Regex("\\s+"), " ")
     return if (!ctx.searched.add(key)) "You already ran this exact search; use the results above, or search different words." else null
   }
@@ -126,27 +126,8 @@ class LanguageHook : Hook {
     } else null
 }
 
-/**
- * After a DuckDuckGo search, ask once whether the answer covers everything asked, and if not, to try
- * jina_search. The model judges what is missing; the hook only knows THAT a web search ran and Jina
- * has not. Seen on the emulator: a reminder inside the results was not enough — the model wrote "not
- * stated in the search results" and stopped. Only with the user's Jina key, once per turn.
- */
-class SearchDeeperHook : Hook {
-  override fun onStop(answer: String, ctx: TurnContext): String? {
-    if (!JinaSearchTool.offered(ctx)) return null
-    if (ctx.searched.none { it.startsWith("web_search:") }) return null
-    if (!ctx.searched.add(NUDGED)) return null
-    return "Check your answer against my question. If any part of what I asked is not answered by the results, " +
-      "call jina_search now with different words. If everything is answered, write the same answer again."
-  }
-
-  private companion object { const val NUDGED = "hook:search_deeper" }
-}
-
 object DefaultHooks {
   fun all(): List<Hook> = listOf(
     OfflineGuard(), DuplicateGuard(), ResultBudget(), EmptyAnswerHook(), MathHook(), CitationHook(), LanguageHook(),
-    SearchDeeperHook(),
   )
 }

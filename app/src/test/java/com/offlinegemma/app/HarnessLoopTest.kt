@@ -232,45 +232,6 @@ class HarnessLoopTest {
   }
 
   @Test
-  fun afterAWebSearchTheModelIsAskedOnceWhetherJinaIsNeeded() = runBlocking {
-    // Seen on the emulator: DuckDuckGo's results lacked the answer and the model replied "not stated in
-    // the search results" without trying jina_search. One self-check after a web search fixes that.
-    Jina.apiKey = "jina_test"
-    try {
-      val web = EchoTool(spec("web_search")) { _, _ -> ToolResult("[1] something else", ok = true) }
-      val jina = EchoTool(ToolSpec("jina_search", "t", listOf(ToolSpec.Param("query", "string", "q")))) { _, _ -> ToolResult("[2] 300 seats", ok = true) }
-      val model = ScriptedModel(
-        call("web_search", "query" to "hall seats"),
-        text("The results do not say how many seats the hall has."),
-        call("jina_search", "query" to "hall seating capacity"),
-        text("The hall has 300 seats [2]."),
-      )
-      val hooks = listOf(com.offlinegemma.app.harness.SearchDeeperHook(), DuplicateGuard())
-      val out = AgentLoop(model, ToolRegistry(listOf(web, jina)), hooks).run("sys", emptyList(), HInput.User("q"), ctx(), false, Screen())
-      assertEquals(1, jina.runs)
-      assertEquals("The hall has 300 seats [2].", out.text)
-      assertEquals(1, model.inputs.filterIsInstance<HInput.Note>().size)
-    } finally {
-      Jina.apiKey = ""
-    }
-  }
-
-  @Test
-  fun noJinaKeyOrNoWebSearchMeansNoSelfCheck() {
-    val hook = com.offlinegemma.app.harness.SearchDeeperHook()
-    val c = ctx().also { it.searched += "web_search:x" }
-    assertNull(hook.onStop("answer", c)) // no key
-    Jina.apiKey = "jina_test"
-    try {
-      assertNull(hook.onStop("answer", ctx())) // key, but no web search this turn
-      assertNotNull(hook.onStop("answer", c))
-      assertNull(hook.onStop("answer", c)) // only once per turn
-    } finally {
-      Jina.apiKey = ""
-    }
-  }
-
-  @Test
   fun checklistOnlyLoopStillEnds() = runBlocking {
     // Bookkeeping is free but not unlimited: a model that only ever rewrites its plan must still stop.
     val todo = com.offlinegemma.app.harness.TodoTool()

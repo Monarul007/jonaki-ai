@@ -53,17 +53,12 @@ object Jina {
       .trim()
   }.filter { l -> l.isNotBlank() && l.trim('|', ' ', '-', ':').isNotBlank() }
 
-  /**
-   * Searches with the user's key. Throws when there is no key or the call fails.
-   * [readPages] = true also returns each result page's text (Jina reads them), which is what the
-   * agent's jina_search tool wants; the plain fallback only needs titles and snippets.
-   */
-  suspend fun search(query: String, max: Int, readPages: Boolean = false): List<Hit> {
+  /** Searches with the user's key (titles, addresses, snippets). Throws without a key or on failure. */
+  suspend fun search(query: String, max: Int): List<Hit> {
     check(hasKey) { "no Jina key" }
     val body = get(
       "https://s.jina.ai/?q=" + URLEncoder.encode(query, "UTF-8"),
-      extra = if (readPages) emptyMap() else mapOf("X-Respond-With" to "no-content"),
-      timeoutMs = if (readPages) 40_000 else 20_000,
+      extra = mapOf("X-Respond-With" to "no-content"),
     )
     return parseSearch(body, max)
   }
