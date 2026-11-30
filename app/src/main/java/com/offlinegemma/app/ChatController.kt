@@ -160,6 +160,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
    *
    * Serial by construction ([SubAgent] holds a mutex), so two side jobs can never be alive together
    * on a 4 GB phone.
+   *
+   * [restore] runs while the engine lock is still held, so it must NOT call anything that takes that
+   * lock (startChat, send): a Mutex is not re-entrant and the turn freezes for good. To reopen the
+   * chat with special settings, pass `restore = {}` and call startChat after this returns.
    */
   private suspend fun subAgent(
     name: String,
@@ -1175,6 +1179,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             if (groundedCalc(topic ?: "", expr)) calcNote = calculate(answerId, expr)
             else Log.i("ChatController", "calc dropped, not grounded in the question: $expr")
           }
+          // A word problem has no plain sum to read off, so the model used to do the arithmetic in
+          // its head — and garbled compound interest on the phone. It now writes its set-up as named
+          // steps and the phone computes each one ([WorkedSteps]); nothing changes if that fails.
+          if (numericQ && calcNote.isBlank() && !voice) calcNote = workedSteps(answerId, topic ?: asked)
           // A sum needs the calculator, not the web: searching a word problem returned
           // calculator.net and "long division" pages, which only added noise the model then
           // tried to reconcile with its own working.
@@ -1220,7 +1228,8 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // was handed adds nothing, and on E4B a reasoning pass is 158 s against 45 s for the same
         // answer. It is kept for word problems, where the model has to build the set-up itself and
         // that set-up is what a small model gets wrong.
-        var thinkNow = numericQ && prefs.thinking && !voice && planForCalc == null
+        // No hidden thinking when the calculator already did the arithmetic: that is what thinking was for.
+        var thinkNow = numericQ && prefs.thinking && !voice && planForCalc == null && calcNote.isBlank()
         // A study passage that IS the answer settles the question: do not also hand the model a pile of
         // web text that may disagree. Measured: the pack said "উত্তর: যশোর" and was listed first, the
         // web block was 3x longer, and the answer came back "ঝিনাইদহ… [4]". Instructions about which
@@ -2218,6 +2227,39 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     return plan
   }
 
+  /**
+   * The model's set-up for a word problem, computed step by step by the phone ([WorkedSteps]).
+   * "" when the model's steps do not parse or do not run — the turn then goes on as before.
+   */
+  private suspend fun workedSteps(answerId: Long, question: String): String {
+    status = "Calculating…"
+    val started = System.currentTimeMillis()
+    // The chat is reopened AFTER the side job returns, never from its restore callback: the callback
+    // runs while the job still holds the engine lock, and startChat takes that same lock — on the
+    // phone the first maths question froze there for good (a Mutex is not re-entrant).
+    val raw = runCatching {
+      subAgent("steps", STEPS_ROLE, WorkedSteps.prompt(question.take(600)), maxOutputChars = 1200, restore = {})
+    }.getOrDefault("")
+    runCatching { gemma.startChat(history(work.lines.dropLast(2)), numeric = true) }
+    val steps = WorkedSteps.parse(raw)
+    if (steps.isEmpty()) {
+      status = null
+      Log.i("ChatController", "worked steps: none usable in ${raw.take(80).replace('\n', ' ')}")
+      return ""
+    }
+    val program = WorkedSteps.program(raw, steps)
+    update(answerId) { it.copy(tools = it.tools + ToolUse("calculate", "${steps.size} steps")) }
+    val r = if (JsRunner.runnable(program)) runCatching { JsRunner.run(app, program) }.getOrNull() else null
+    val results = if (r?.ok == true) WorkedSteps.results(r.output, steps) else emptyList()
+    val ms = System.currentTimeMillis() - started
+    update(answerId) { line ->
+      line.copy(tools = line.tools.dropLast(1) + ToolUse("calculate", "${steps.size} steps", results.isNotEmpty(), r?.output?.take(500).orEmpty(), ms))
+    }
+    status = null
+    Log.i("ChatController", "worked steps: ${results.size}/${steps.size} computed in $ms ms")
+    return if (results.isEmpty()) "" else WorkedSteps.note(results)
+  }
+
   /** Works out [expr] in the sandboxed JavaScript runner (no network, no files). "" = no result. */
   private suspend fun calculate(answerId: Long, first: String): String {
     var expr = first
@@ -2713,6 +2755,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
      * app reads a plan rather than prose — and because it is a sub-agent it cannot see the chat or
      * call tools, which is what kept a planning step from wandering into the answer.
      */
+    const val STEPS_ROLE =
+      "You write the set-up of a calculation as JavaScript lines and nothing else: no explanation, " +
+        "no answer in words, no markdown."
+
     const val PLANNER_ROLE =
       "You plan one answer. You answer with the requested labelled lines and nothing else: no " +
         "explanation, no greeting, no markdown."
