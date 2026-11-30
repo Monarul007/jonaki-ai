@@ -21,11 +21,16 @@ object Adjudicator {
   private val ANSWER_KEY = Regex("""উত্তর\s*[:：]\s*(.+)""")
   private val QUESTION = Regex("""প্রশ্ন\s*[:：]\s*(.+)""")
 
+  /** Where a multiple-choice question's options begin: "(ক)", "ক)", "(a)", "a)", "(1)". */
+  private val OPTION_MARK = Regex("""(?:^|\s)\(?(?:[কখগঘ]|[a-dA-D]|[1-4১-৪])\)\s""")
+
   /** What a passage says the answer is, when it is an answer-key passage. */
   data class Key(val answer: String, val question: String)
 
   fun answerKey(passage: Knowledge.Passage): Key? {
-    val answer = ANSWER_KEY.find(passage.text)?.groupValues?.get(1)?.trim() ?: return null
+    // The pack writes "উত্তর: X ব্যাখ্যা: …" on one line; the explanation is not the answer.
+    val answer = ANSWER_KEY.find(passage.text)?.groupValues?.get(1)?.substringBefore("ব্যাখ্যা")
+      ?.trim()?.trimEnd('।', '.', ',', ';')?.trim() ?: return null
     if (answer.isBlank() || answer.length > 80) return null
     val question = QUESTION.find(passage.text)?.groupValues?.get(1)?.trim().orEmpty()
     return Key(answer, question)
@@ -42,6 +47,13 @@ object Adjudicator {
     val q = words(question)
     val p = words(key.question.ifBlank { key.answer })
     if (q.isEmpty() || p.isEmpty()) return false
+    // A key whose answer the student already wrote cannot be what they are asking: "the first lines
+    // of Tagore's Sonar Tori" shares words with "which poem is this line from? → সোনার তরী", and binding
+    // it dropped the web pages that held the poem. Prefix match, for Bengali endings (ঠাকুর/ঠাকুরের).
+    // Only the stem counts: a multiple-choice question lists the answer among its options by design.
+    val stem = words(question.split(OPTION_MARK, limit = 2).first())
+    val answerWords = words(key.answer)
+    if (answerWords.isNotEmpty() && answerWords.all { a -> stem.any { it.startsWith(a) || a.startsWith(it) } }) return false
     val shared = q.count { it in p }
     // Two shared content words is the bar: the pack's questions carry the same vocabulary as the user
     // asking them ("প্রথম কোন জেলা শত্রুমুক্ত"), while an unrelated exam question does not.

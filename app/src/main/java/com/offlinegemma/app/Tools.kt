@@ -424,15 +424,35 @@ $TC_OPEN{"name":"tool_name","arguments":{"arg":"value"}}$TC_CLOSE
     if (text.length <= maxChars || query.isBlank()) return text.take(maxChars)
     val words = Regex("[\\p{L}\\p{M}\\p{Nd}]{3,}").findAll(query.lowercase()).map { it.value }.toSet()
     if (words.isEmpty()) return text.take(maxChars)
-    val scored = lines.mapIndexedNotNull { i, ln -> val low = ln.lowercase(); val s = words.count { it in low }; if (s > 0) s to i else null }
-    if (scored.isEmpty()) return text.take(maxChars)
+    val lows = lines.map { it.lowercase() }
+    val hits = lows.indices.filter { i -> words.any { it in lows[i] } }
+    if (hits.isEmpty()) return text.take(maxChars)
+    // Each matching line opens a block: it and the lines after it. The answer usually sits UNDER the
+    // line that names the topic — a poem under its title, a definition under its heading — and does
+    // not repeat the question's words. Keeping only matching lines once turned a poem page into ten
+    // copies of its title. Blocks are ranked by how many different question words they hold, so the
+    // title + author + text block beats a menu link that only repeats the title.
+    data class Block(val start: Int, val end: Int, val distinct: Int, val chars: Int)
+    val blocks = hits.map { i ->
+      val end = minOf(lines.size, i + BLOCK_LINES)
+      val distinct = words.count { w -> (i until end).any { w in lows[it] } }
+      Block(i, end, distinct, (i until end).sumOf { lines[it].length })
+    }
     val keep = sortedSetOf<Int>()
     var size = 0
-    for ((_, i) in scored.sortedWith(compareBy({ -it.first }, { it.second }))) {
-      if (size + lines[i].length > maxChars) continue
-      keep.add(i)
-      size += lines[i].length + 1
+    for (b in blocks.sortedWith(compareBy({ -it.distinct }, { -it.chars }, { it.start }))) {
+      for (i in b.start until b.end) {
+        if (i in keep) continue
+        // The matching line itself must fit; the context after it is added while room remains.
+        if (size + lines[i].length > maxChars) break
+        keep.add(i)
+        size += lines[i].length + 1
+      }
+      if (size >= maxChars) break
     }
     return keep.joinToString("\n") { lines[it] }
   }
+
+  /** Lines kept after a matching line: a title, an author line and the first ten lines of a poem. */
+  private const val BLOCK_LINES = 14
 }

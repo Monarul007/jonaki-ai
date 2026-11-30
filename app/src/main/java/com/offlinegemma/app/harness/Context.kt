@@ -45,7 +45,17 @@ object PromptBuilder {
       "are hard to make out, call read_page to get the page as text. ")
     append("For a request with several parts, write a short plan with todo_write first and tick parts off. ")
     append("When the student tells you a lasting fact about themselves (class, exam, language), save it with memory_update. ")
-    append("Do not call tools for greetings, opinions or writing tasks such as poems or translations. ")
+    // "Writing tasks such as poems" used to stand alone here, and a request to QUOTE a known poem was
+    // read as one: the model skipped the web, then said it did not have the text. Writing new and
+    // quoting existing are opposite cases — memory cannot reproduce exact lines.
+    append("Do not call tools for greetings, opinions, or writing something new (your own poem, a translation). ")
+    append("Quoting an existing text — lines of a poem or song, a famous passage or speech — is different: " +
+      "the words must be exact, so find the full text and copy it from the result; never fill lines in from memory. " +
+      // Seen on the emulator: an exam passage quoting two lines of the poem counted as "found", and the
+      // model invented the other eight.
+      "A study passage that quotes only a line or two is not the full text" +
+      (if (online && webAllowed) "; use web_search for it. " else ". "))
+    append("If study_search does not have what was asked" + (if (online && webAllowed) ", use web_search before saying you cannot. " else ", say so. "))
     append("After tool results, answer the question directly. Never write a list of sources or URLs; cite [n] only.\n\n")
     append("Today is ${today()}. ")
     if (canSee) append("You can see attached pictures. ")
