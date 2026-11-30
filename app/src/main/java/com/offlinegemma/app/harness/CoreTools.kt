@@ -191,10 +191,12 @@ class ReadDocumentTool : JonakiTool {
 }
 
 class TodoTool : JonakiTool {
+  override val bookkeeping get() = true
   override val spec = ToolSpec(
     "todo_write",
     "For a request with several parts (e.g. 'answer all four questions on this page'), write your plan as a short " +
-      "checklist and update it as you finish each part. Not needed for a simple question.",
+      "checklist and update it as you finish each part. List only the parts the user asked for, not everything " +
+      "else on the page. Not needed for a simple question.",
     listOf(
       p(
         "items",
@@ -234,6 +236,7 @@ class TodoTool : JonakiTool {
 }
 
 class MemoryTool : JonakiTool {
+  override val bookkeeping get() = true
   override val spec = ToolSpec(
     "memory_update",
     "Remember one lasting fact about the student for future chats (their class, exam target, preferred language, " +

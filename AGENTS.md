@@ -122,6 +122,14 @@ isolated but doubles KV memory, so it is not used; `ResponseFormat.json` needs `
 - **`MAX_OUTPUT` in tokens is not a character budget.** 2048 tokens of Bengali with LaTeX is only ~260
   visible characters, which looked like a short answer but was a truncation. The ceiling is half the
   model's window now.
+- **The step budget and the window are one budget.** On E2B (4096 tokens) a four-part photo request
+  spent its 6 steps on checklist updates and lookups, was told a bare "answer my question" and replied
+  "your question is not clear"; with more steps it then outgrew the window and the engine died
+  mid-answer. Now: checklist/memory calls are free (`JonakiTool.bookkeeping`, capped), the loop stops
+  tools when under a third of the window is left, the answer-now note restates the request + open
+  checklist items + a word budget, and an engine failure after visible text keeps that text.
+- **Ask the model to fix only what needs judgement.** Told to "remove the [1]", it replaced a correct
+  answer with an apology. Mechanical repairs are `Hook.tidy` (app-side, no model round).
 - **Android's regex engine is stricter than the JVM's.** `\{.*?}` + `DOT_MATCHES_ALL` compiled in unit
   tests and threw `PatternSyntaxException` on device at class-init, failing every turn with a bare class
   name. Use `[\s\S]*?`. Unit tests cannot catch this — check the class on the phone.

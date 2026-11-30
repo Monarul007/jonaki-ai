@@ -1,5 +1,6 @@
 package com.offlinegemma.app.harness
 
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
@@ -58,6 +59,8 @@ class AgentLoop(
     try {
       var input: HInput = user
       var steps = 0
+      var workSteps = 0 // steps that called a real tool; checklist/memory updates are free (up to a cap)
+      var limitNoted = false
       var toolCallCount = 0
       var fixes = 0
       var answer = ""
@@ -65,7 +68,21 @@ class AgentLoop(
       while (true) {
         currentCoroutineContext().ensureActive()
         steps++
-        val reply = s.send(input) { piece -> if (!hidden) events.text(piece) }
+        // An engine failure halfway through the answer (seen on E2B: "Failed to invoke the compiled
+        // model" once prompt + answer outgrew the 4096-token window) must not throw away what the
+        // student has already read on screen. With no text yet, it is a real failure and propagates.
+        val streamed = StringBuilder()
+        var broken = false
+        val reply = try {
+          s.send(input) { piece -> streamed.append(piece); if (!hidden) events.text(piece) }
+        } catch (c: CancellationException) {
+          throw c
+        } catch (e: Exception) {
+          if (streamed.isBlank()) throw e
+          broken = true
+          events.trace("CUT", "engine failed after ${streamed.length}ch: ${e.message?.take(80)}")
+          ModelReply(streamed.toString(), emptyList())
+        }
         events.trace("STEP $steps", "text=${reply.text.length}ch calls=${reply.toolCalls.map { "${it.name}(${it.args})" }} tokens=${s.tokensUsed}")
 
         // Native tool calls are the path. When the runtime reports none, the model may still have
@@ -79,7 +96,14 @@ class AgentLoop(
         }
         val text = if (calls.isEmpty()) reply.text else TextProtocol.strip(reply.text)
 
-        if (calls.isNotEmpty() && steps < maxSteps) {
+        val bookkeepingOnly = calls.isNotEmpty() && calls.all { tools.find(it.name)?.bookkeeping == true }
+        if (calls.isNotEmpty() && !bookkeepingOnly) workSteps++
+        val withinBudget = if (bookkeepingOnly) steps < maxSteps + FREE_STEPS else workSteps < maxSteps
+        // Room for the answer is part of the budget: tool results fill the window, and an answer that
+        // does not fit kills the engine mid-sentence. Below a third of the window, stop looking.
+        val room = if (s.tokensUsed >= 0 && model.windowTokens > 0) model.windowTokens - s.tokensUsed else Int.MAX_VALUE
+        val roomy = room >= model.windowTokens / 3
+        if (calls.isNotEmpty() && withinBudget && roomy && !limitNoted && !broken) {
           // The model chose tools. Whatever it said around the call is not the answer.
           if (!hidden && text.isNotBlank()) events.replaceText(answer)
           val results = calls.map { call ->
@@ -89,11 +113,17 @@ class AgentLoop(
           input = HInput.ToolResults(results)
           continue
         }
-        if (calls.isNotEmpty()) {
-          // Out of steps while still calling tools: one last turn without them.
-          events.trace("LIMIT", "max steps reached; asking for the answer")
-          input = HInput.Note("Stop using tools now. Answer my question with what you already have.")
-          if (steps < maxSteps + 1) continue
+        if (calls.isNotEmpty() && !broken) {
+          // Out of steps (or out of room) while still calling tools: one last turn without them.
+          events.trace("LIMIT", if (roomy) "max steps reached; asking for the answer" else "window nearly full ($room tokens left); asking for the answer")
+          // Restate the request: by now it sits far back in a nearly full window, and a bare "answer my
+          // question" got "your question is not clear" on the device. The open checklist items say
+          // what the answer still has to cover.
+          if (!limitNoted) {
+            limitNoted = true
+            input = HInput.Note(answerNowNote(ctx, user, room.takeIf { !roomy || it < model.windowTokens / 2 }))
+            continue
+          }
         }
 
         val candidate = text.trim()
@@ -110,6 +140,19 @@ class AgentLoop(
           answer = candidate
         }
 
+        val tidied = hooks.fold(answer) { a, h -> h.tidy(a, ctx) }
+        if (tidied != answer) {
+          events.trace("TIDY", "${answer.length}ch -> ${tidied.length}ch")
+          answer = tidied
+          events.replaceText(answer)
+        }
+
+        if (broken) {
+          // The session is dead: no fix rounds, keep what was written.
+          events.status(null)
+          return Outcome(answer, steps, toolCallCount, fixes, stoppedAtLimit = true)
+        }
+
         val problem = hooks.firstNotNullOfOrNull { it.onStop(answer, ctx) }
         if (problem != null && fixes < maxFixes) {
           fixes++
@@ -121,12 +164,32 @@ class AgentLoop(
         }
         if (problem != null) events.trace("HOOK", "still failing after $fixes fixes: $problem")
         events.status(null)
-        return Outcome(answer, steps, toolCallCount, fixes, stoppedAtLimit = steps > maxSteps)
+        return Outcome(answer, steps, toolCallCount, fixes, stoppedAtLimit = limitNoted)
       }
     } finally {
       session = null
       s.close()
     }
+  }
+
+  private fun answerNowNote(ctx: TurnContext, user: HInput.User, roomTokens: Int?): String {
+    val request = ctx.question.ifBlank { user.text }.trim().take(500)
+    val open = ctx.todos.filter { !it.done }.map { it.text }
+    return buildString {
+      append("Stop using tools now. Using what you already found, write the final answer to my request: \"")
+      append(request).append("\"")
+      if (open.isNotEmpty()) append("\nIt must still cover:\n").append(open.joinToString("\n") { "- $it" })
+      // Bengali runs ~3-4 tokens a word; a word count is something a small model can actually follow.
+      if (roomTokens != null) {
+        val words = ((roomTokens - 150) / 4).coerceAtLeast(40)
+        append("\nThere is room for about $words words in total, so keep every part short.")
+      }
+    }
+  }
+
+  private companion object {
+    /** Extra steps a turn may spend only on bookkeeping tools, so a plan-rewriting loop still ends. */
+    const val FREE_STEPS = 2
   }
 
   private suspend fun runTool(call: ToolCall, ctx: TurnContext, events: Events): String {

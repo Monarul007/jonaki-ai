@@ -11,6 +11,11 @@ interface JonakiTool {
   val spec: ToolSpec
   val name: String get() = spec.name
   fun available(ctx: TurnContext): Boolean = true
+  /**
+   * Bookkeeping (the checklist, memory) rather than work: a step that only calls these does not use
+   * up the turn's step budget. On the device three checklist updates once took half of six steps.
+   */
+  val bookkeeping: Boolean get() = false
   suspend fun run(call: ToolCall, ctx: TurnContext): ToolResult
 }
 

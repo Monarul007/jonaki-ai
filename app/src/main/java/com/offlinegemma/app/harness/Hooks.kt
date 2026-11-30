@@ -17,6 +17,12 @@ interface Hook {
 
   /** Before the answer is final. A non-null return is sent to the model as a fix request. */
   fun onStop(answer: String, ctx: TurnContext): String? = null
+
+  /**
+   * Before [onStop]: a purely mechanical repair the app can make itself, without a model round.
+   * Only for defects with exactly one fix; anything that needs judgement stays an [onStop] request.
+   */
+  fun tidy(answer: String, ctx: TurnContext): String = answer
 }
 
 /** Shared script detection (one place, instead of five copies across the app). */
@@ -91,6 +97,24 @@ class CitationHook : Hook {
     val have = ctx.sources.all.size
     return "Your answer cites " + bad.joinToString { "[$it]" } + ", which " +
       (if (have == 0) "do not exist: you read no web sources, so remove the numbers." else "do not exist: only [1]–[$have] were read. Fix or remove them.")
+  }
+
+  /**
+   * With no sources read at all, every [n] is invented and the only fix is to drop it — so the app
+   * drops it. Asking the model instead once got a correct one-line answer replaced by an apology
+   * about links. Code (inline or fenced) is left alone: `arr[1]` is an index, not a citation.
+   */
+  override fun tidy(answer: String, ctx: TurnContext): String {
+    if (ctx.sources.all.isNotEmpty()) return answer
+    return answer.split("```").mapIndexed { i, part ->
+      if (i % 2 == 1) part // inside a code fence
+      else part.split("`").mapIndexed { j, piece -> if (j % 2 == 1) piece else CITE.replace(piece, "") }.joinToString("`")
+    }.joinToString("```")
+  }
+
+  private companion object {
+    /** A citation marker and the space before it; not an index (no letter, digit or ] right before). */
+    val CITE = Regex("""\s*(?<![\p{L}\p{N}\]_])\[\d{1,2}(?:\s*,\s*\d{1,2})*]""")
   }
 }
 

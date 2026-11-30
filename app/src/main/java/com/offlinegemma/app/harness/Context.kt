@@ -31,8 +31,13 @@ object PromptBuilder {
     append(GemmaEngine.SYSTEM).append("\n\n")
     append("How you work: you can call tools, and you decide when. ")
     append("Use study_search first for exam, textbook and Bangladesh questions. ")
-    append(if (online && webAllowed) "Use web_search for current facts (people in office, news, prices, results) and cite results like [1]. "
+    append(if (online && webAllowed) "Use web_search for current facts (people in office, news, prices, results) and cite results like [1]. " +
+             // Seen on the emulator: a who-designed-it question answered from memory, wrongly, with an
+             // invented [1]. A small model's recall of names and dates is the weak spot; checking costs seconds.
+             "A question asking for a specific name, date, place or number is a fact to check: look it up before " +
+             "answering unless you are certain. "
            else "There is no web search right now; say when a fact may be out of date. ")
+    append("Write [n] only for a result a tool actually gave you this turn. ")
     append("Use calculate for every piece of arithmetic instead of working it out in your head. ")
     append("Use read_document when the student attached a document. ")
     if (pageText) append("The photo's text was read for you: use read_page for its exact [Line N] lines. ")
