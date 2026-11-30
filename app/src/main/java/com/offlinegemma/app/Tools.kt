@@ -315,6 +315,14 @@ $TC_OPEN{"name":"tool_name","arguments":{"arg":"value"}}$TC_CLOSE
     return text.replace(opening.value, fixedOpening)
   }
 
+  /** The option an answer opens with ("(ঘ) অর্ণব …"), matched to the question's options, or null. */
+  fun openingOption(text: String, question: String): Pair<String, String>? {
+    val options = optionsOf(question)
+    val opening = OPENING_OPTION.find(text) ?: return null
+    return options.firstOrNull { it.first == opening.groupValues[1] }
+      ?: matchOption(opening.groupValues[2], options)
+  }
+
   /** The "(ক) অবনী" style options a question offers, as (label, text). */
   fun optionsOf(question: String): List<Pair<String, String>> {
     val out = ArrayList<Pair<String, String>>()

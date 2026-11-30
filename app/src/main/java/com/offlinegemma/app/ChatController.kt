@@ -1793,6 +1793,20 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             } else line
           }
         }
+        // An official answer key that binds is the exam's own answer: an answer that contradicts it
+        // (measured: "(ঘ) অর্ণব" against the key's "অবনী") is replaced by the key's option and the
+        // pack's explanation, instead of reaching a student preparing for that exam.
+        val key = bindingKey
+        if (key != null && !testCode) {
+          update(answerId) { line ->
+            val fixed = Adjudicator.enforce(line.text, key, topic ?: asked, bengaliAnswer)
+            if (fixed != null) {
+              Log.i("ChatController", "key enforced: '${line.text.take(40)}' -> '${fixed.take(40)}'")
+              AgentTrace.note("ADJUDICATE", "answer contradicted key '${key.answer}'; replaced")
+              line.copy(text = fixed)
+            } else line
+          }
+        }
         if (!testCode) update(answerId) {
           // Never leave an empty bubble: a last-resort message is better than silence.
           val shown = if (it.text.isBlank()) {
