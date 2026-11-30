@@ -128,6 +128,11 @@ isolated but doubles KV memory, so it is not used; `ResponseFormat.json` needs `
   mid-answer. Now: checklist/memory calls are free (`JonakiTool.bookkeeping`, capped), the loop stops
   tools when under a third of the window is left, the answer-now note restates the request + open
   checklist items + a word budget, and an engine failure after visible text keeps that text.
+- **Web fallbacks (`WebChain`, `Jina.kt`).** Search: DuckDuckGo, then Jina search (needs the user's
+  key from Settings → "Jina AI key"); the agent also gets a `jina_search` tool (reads the result pages)
+  for when DuckDuckGo's results lacked the answer. Page reading: direct, then `r.jina.ai` (no key needed).
+  A page is "read" only when it has ≥150 chars beyond its title (`Tools.substantial`): Quora answers apps
+  with HTTP 200 and an error shell. Plain Google scraping is not used (blocked for apps; against its terms).
 - **Ask the model to fix only what needs judgement.** Told to "remove the [1]", it replaced a correct
   answer with an apology. Mechanical repairs are `Hook.tidy` (app-side, no model round).
 - **Android's regex engine is stricter than the JVM's.** `\{.*?}` + `DOT_MATCHES_ALL` compiled in unit

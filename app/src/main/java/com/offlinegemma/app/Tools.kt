@@ -180,10 +180,31 @@ $TC_OPEN{"name":"tool_name","arguments":{"arg":"value"}}$TC_CLOSE
 
   private const val APP_UA = "JonakiAI/1.0 (Android study assistant)"
 
-  data class Page(val title: String, val text: String)
+  /** A read page. [ok] is false when it came back empty or unreadable; [via] says who read it. */
+  data class Page(val title: String, val text: String, val ok: Boolean = true, val via: String = "direct")
 
-  suspend fun webFetch(context: Context, url0: String, query: String, maxChars: Int = 3000): Page = withContext(Dispatchers.IO) {
+  /**
+   * Reads a page: directly first, then through Jina's reader when the site refuses, errors, or sends
+   * an empty JavaScript shell. Jina runs the page in a real browser, so it reads many of those.
+   */
+  suspend fun webFetch(context: Context, url0: String, query: String, maxChars: Int = 3000): Page {
     val url = if (Regex("^https?://").containsMatchIn(url0)) url0 else "https://$url0"
+    return WebChain.first(
+      listOf<Pair<String, suspend () -> Page?>>(
+        "direct" to { fetchDirect(context, url, query, maxChars) },
+        "Jina Reader" to {
+          Jina.read(url)?.let { r ->
+            val out = pickLines(Jina.plainLines(r.text), query, maxChars)
+            Page(r.title.take(90).ifBlank { url }, out, ok = substantial(r.title, out), via = "Jina Reader")
+          }
+        },
+      ),
+      good = { it.ok },
+      trace = { android.util.Log.i("Web", "fetch: $it") },
+    )
+  }
+
+  private suspend fun fetchDirect(context: Context, url: String, query: String, maxChars: Int): Page = withContext(Dispatchers.IO) {
     // Some sites refuse an app that calls itself a browser (Wikipedia answers 429); others refuse
     // anything that is not one. Ask as a browser first, and once more under the app's own name.
     fun get(agent: String): Triple<Int, String, ByteArray?> {
@@ -215,6 +236,7 @@ $TC_OPEN{"name":"tool_name","arguments":{"arg":"value"}}$TC_CLOSE
           if (text.replace(Regex("\\[page \\d+/\\d+]"), "").isBlank())
             "This PDF has no text layer (it is probably scanned pictures). Try another result."
           else text.take(maxChars),
+          ok = text.replace(Regex("\\[page \\d+/\\d+]"), "").isNotBlank(),
         )
       } finally {
         f.delete()
@@ -229,6 +251,7 @@ $TC_OPEN{"name":"tool_name","arguments":{"arg":"value"}}$TC_CLOSE
       title,
       if (out.length < 80) "The page came back almost empty. It probably needs JavaScript to show its content. Try another search result instead."
       else out,
+      ok = substantial(title, out),
     )
   }
 
@@ -348,6 +371,19 @@ $TC_OPEN{"name":"tool_name","arguments":{"arg":"value"}}$TC_CLOSE
   )
 
   /** False for the app's own "could not read this page" messages from [webFetch]. */
+  /**
+   * True when a page has real text beyond its own title. Some sites answer an app with HTTP 200 and
+   * an error shell — Quora sent its title twice and "Something went wrong. Try again" — which passed a
+   * plain length check, so the Jina fallback never ran and the AI said it could not read the page.
+   */
+  fun substantial(title: String, text: String): Boolean {
+    val t = title.trim()
+    val body = text.lines().map { it.trim() }.filter { it.isNotEmpty() && it != t }.joinToString("\n")
+    return body.length >= MIN_PAGE_CHARS
+  }
+
+  private const val MIN_PAGE_CHARS = 150
+
   fun usablePage(text: String) = text.isNotBlank() &&
     !text.startsWith("The page came back almost empty") && !text.startsWith("This PDF has no text layer")
 

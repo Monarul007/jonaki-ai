@@ -282,7 +282,7 @@ class ExamController(
               }.getOrNull()
             }
             hits.forEachIndexed { i, (s, snippet) ->
-              val body = if (i == 0 && page != null && Tools.usablePage(page.text)) "$snippet ${page.text}" else snippet
+              val body = if (i == 0 && page != null && page.ok && Tools.usablePage(page.text)) "$snippet ${page.text}" else snippet
               if (body.isNotBlank()) refs += ExamExplain.Reference(s.title.ifBlank { s.url }.take(80), body.take(500), s.url)
             }
           }

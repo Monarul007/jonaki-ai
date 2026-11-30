@@ -3,6 +3,7 @@ package com.offlinegemma.app.harness
 import android.content.Context
 import com.offlinegemma.app.ChatLine
 import com.offlinegemma.app.GemmaEngine
+import com.offlinegemma.app.Jina
 import com.offlinegemma.app.Who
 import java.io.File
 
@@ -35,7 +36,8 @@ object PromptBuilder {
              // Seen on the emulator: a who-designed-it question answered from memory, wrongly, with an
              // invented [1]. A small model's recall of names and dates is the weak spot; checking costs seconds.
              "A question asking for a specific name, date, place or number is a fact to check: look it up before " +
-             "answering unless you are certain. "
+             "answering unless you are certain. " +
+             (if (Jina.hasKey) "If web_search did not give the answer, try jina_search once with different words. " else "")
            else "There is no web search right now; say when a fact may be out of date. ")
     append("Write [n] only for a result a tool actually gave you this turn. ")
     append("Use calculate for every piece of arithmetic instead of working it out in your head. ")

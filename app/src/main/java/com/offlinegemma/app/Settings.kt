@@ -61,6 +61,23 @@ class Prefs(context: Context) {
     get() = _webSearch.value
     set(v) { _webSearch.value = v; sp.edit().putBoolean("web_search", v).apply() }
 
+  /**
+   * The user's own Jina AI key (jina.ai). Turns on Jina search as the fallback after DuckDuckGo and
+   * the agent's jina_search tool, and lifts the page reader's rate limit. Kept only in the app's
+   * private settings; never logged, never sent anywhere but Jina.
+   */
+  private val _jinaKey = mutableStateOf(sp.getString("jina_key", "").orEmpty())
+  var jinaKey: String
+    get() = _jinaKey.value
+    set(v) {
+      val key = v.trim()
+      _jinaKey.value = key
+      Jina.apiKey = key
+      sp.edit().putString("jina_key", key).apply()
+    }
+
+  init { Jina.apiKey = _jinaKey.value }
+
   private val _theme = mutableStateOf(runCatching { ThemeChoice.valueOf(sp.getString("theme", "SYSTEM")!!) }.getOrDefault(ThemeChoice.SYSTEM))
   var theme: ThemeChoice
     get() = _theme.value

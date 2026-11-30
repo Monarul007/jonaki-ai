@@ -260,9 +260,38 @@ object Tutor {
   // ---- Web search for "Check facts" (same DuckDuckGo method as agent.py web_search) ----
 
   /** [snippets] holds each source's short search-result text, in the same order as [sources]. */
-  data class SearchResult(val text: String, val sources: List<Source>, val snippets: List<String> = emptyList())
+  data class SearchResult(
+    val text: String,
+    val sources: List<Source>,
+    val snippets: List<String> = emptyList(),
+    /** Which service answered ("DuckDuckGo", "Jina"), for the trace and the tool chip. */
+    val via: String = "DuckDuckGo",
+  )
 
-  suspend fun webSearch(query: String, max: Int = 5): SearchResult = withContext(Dispatchers.IO) {
+  /**
+   * Web search with a fallback: DuckDuckGo, then Jina search when the user has added a Jina key.
+   * DuckDuckGo sometimes answers an app with a robot check instead of results; that page has no
+   * results in it, so it counts as "nothing found" and the next service is tried.
+   */
+  suspend fun webSearch(query: String, max: Int = 5): SearchResult = WebChain.first(
+    listOf<Pair<String, suspend () -> SearchResult?>>(
+      "DuckDuckGo" to { duckDuckGo(query, max) },
+      "Jina search" to {
+        if (!Jina.hasKey) null else Jina.search(query, max).takeIf { it.isNotEmpty() }?.let { hits ->
+          SearchResult(
+            "Results for '$query':\n" + hits.mapIndexed { i, h -> "${i + 1}. ${h.title}\n   ${h.snippet}\n   ${h.url}" }.joinToString("\n"),
+            hits.map { Source(it.title, it.url) },
+            hits.map { it.snippet },
+            via = "Jina",
+          )
+        }
+      },
+    ),
+    good = { it.sources.isNotEmpty() },
+    trace = { android.util.Log.i("Web", "search: $it") },
+  )
+
+  private suspend fun duckDuckGo(query: String, max: Int): SearchResult = withContext(Dispatchers.IO) {
     val url = "https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(query, "UTF-8")
     val conn = (URL(url).openConnection() as HttpURLConnection).apply {
       connectTimeout = 15_000

@@ -51,6 +51,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -218,7 +223,13 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onAbout: () -> Unit, onModelDel
 
       Section("Answers")
       SwitchRow(Icons.Rounded.Build, "Tools (agent mode)", "Jonaki AI may search the web and test code to give better answers.", prefs.agent) { prefs.agent = it }
-      SwitchRow(Icons.Rounded.Language, "Web search", "The only thing that uses the internet. Your question is sent to DuckDuckGo.", prefs.webSearch) { prefs.webSearch = it }
+      SwitchRow(
+        Icons.Rounded.Language, "Web search",
+        "The only thing that uses the internet. Your question is sent to DuckDuckGo, and to Jina AI when a page " +
+          "will not open or you add a Jina key below.",
+        prefs.webSearch,
+      ) { prefs.webSearch = it }
+      if (prefs.webSearch) JinaKeyRow(prefs)
       SwitchRow(
         Icons.Rounded.Psychology,
         "Think before answering",
@@ -412,6 +423,44 @@ private fun InfoRow(icon: ImageVector, title: String, body: String) {
     Column(Modifier.weight(1f)) {
       Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
       Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+  }
+}
+
+/**
+ * The user's own Jina AI key. With it, Jina search backs up DuckDuckGo and the agent can run a deeper
+ * search; without it only Jina's page reader is used (free, slower limit). Shown masked once saved.
+ */
+@Composable
+private fun JinaKeyRow(prefs: Prefs) {
+  var draft by remember { mutableStateOf("") }
+  val saved = prefs.jinaKey
+  Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
+    IconTile(Icons.Rounded.Key, MaterialTheme.colorScheme.primary, size = 40.dp, iconSize = 20.dp)
+    Spacer(Modifier.size(16.dp))
+    Column(Modifier.weight(1f)) {
+      Text("Jina AI key (optional)", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+      Text(
+        if (saved.isBlank()) "Backup search when DuckDuckGo finds nothing. Get a free key at jina.ai and paste it here."
+        else "Saved (…${saved.takeLast(4)}). Used when DuckDuckGo does not find the answer.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      if (saved.isBlank()) {
+        Spacer(Modifier.size(8.dp))
+        OutlinedTextField(
+          value = draft,
+          onValueChange = { draft = it.trim() },
+          singleLine = true,
+          placeholder = { Text("jina_…") },
+          visualTransformation = PasswordVisualTransformation(),
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+          modifier = Modifier.fillMaxWidth(),
+        )
+        TextButton(onClick = { prefs.jinaKey = draft; draft = "" }, enabled = draft.length >= 10) { Text("Save key") }
+      } else {
+        TextButton(onClick = { prefs.jinaKey = "" }) { Text("Remove key") }
+      }
     }
   }
 }

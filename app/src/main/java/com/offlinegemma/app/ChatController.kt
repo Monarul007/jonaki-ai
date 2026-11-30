@@ -2277,7 +2277,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     }.toMap()
     val pagesMs = System.currentTimeMillis() - pagesStarted
     status = null
-    val read = pages.filterValues { p -> p != null && Tools.usablePage(p.text) }.mapValues { it.value!!.text }
+    val read = pages.filterValues { p -> p != null && p.ok && Tools.usablePage(p.text) }.mapValues { it.value!!.text }
     update(answerId) { line ->
       line.copy(tools = line.tools + picks.map { s ->
         val p = pages[s.url]

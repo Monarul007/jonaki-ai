@@ -2,6 +2,7 @@ package com.offlinegemma.app.harness
 
 import android.content.Context
 import com.offlinegemma.app.Adjudicator
+import com.offlinegemma.app.Jina
 import com.offlinegemma.app.JsRunner
 import com.offlinegemma.app.Knowledge
 import com.offlinegemma.app.Semantic
@@ -66,10 +67,40 @@ class WebSearchTool(private val app: Context) : JonakiTool {
     }
     val body = hits.joinToString("\n\n") { (s, snip) ->
       val n = ctx.sources.number(s)
-      val page = pages[s.url]?.text?.takeIf { Tools.usablePage(it) }?.take(700).orEmpty()
+      val page = pages[s.url]?.takeIf { it.ok }?.text?.takeIf { Tools.usablePage(it) }?.take(700).orEmpty()
       "[$n] ${s.title}\n$snip\n$page".trim()
     }
     return ToolResult("Web results for '$q' (today is ${today()}; prefer the newest when they disagree):\n\n$body", ok = true, chip = "${hits.size} results")
+  }
+}
+
+/**
+ * A second, deeper web search through Jina (the user's own key). The AI decides to use it when
+ * web_search (DuckDuckGo) came back without the answer; it returns the result pages' own text, not
+ * just snippets, so it costs more time and window. Offered only when a key is set.
+ */
+class JinaSearchTool : JonakiTool {
+  override val spec = ToolSpec(
+    "jina_search",
+    "A deeper web search that also reads the result pages. Use it only when web_search did not give the " +
+      "answer. Results are numbered; cite them like [1].",
+    listOf(p("query", "3-8 search words, different from the web_search that failed")),
+  )
+
+  override fun available(ctx: TurnContext) = ctx.online && ctx.webAllowed && Jina.hasKey
+
+  override suspend fun run(call: ToolCall, ctx: TurnContext): ToolResult {
+    val q = call.arg("query").ifBlank { ctx.question }.take(200)
+    val hits = runCatching { Jina.search(q, 3, readPages = true) }.getOrElse {
+      return ToolResult("The deeper search did not answer (${it.message ?: "network problem"}). Answer from what you have.", ok = false, chip = "failed")
+    }
+    if (hits.isEmpty()) return ToolResult("No results for '$q'.", ok = false, chip = "no results")
+    val body = hits.joinToString("\n\n") { h ->
+      val n = ctx.sources.number(Source(h.title, h.url))
+      val page = Tools.pickLines(Jina.plainLines(h.content), q, 600)
+      "[$n] ${h.title}\n${h.snippet}\n$page".trim()
+    }
+    return ToolResult("Deeper web results for '$q' (today is ${today()}):\n\n$body", ok = true, chip = "${hits.size} results (Jina)")
   }
 }
 
@@ -86,9 +117,9 @@ class WebFetchTool(private val app: Context) : JonakiTool {
     val url = call.arg("url")
     if (!url.startsWith("http")) return ToolResult("That is not a web address.", ok = false)
     val page = runCatching { Tools.webFetch(app, url, ctx.question, 1800) }.getOrNull()
-    if (page == null || !Tools.usablePage(page.text)) return ToolResult("The page could not be read (blocked, empty or needs JavaScript).", ok = false, chip = "unreadable")
+    if (page == null || !page.ok || !Tools.usablePage(page.text)) return ToolResult("The page could not be read (blocked, empty or needs JavaScript).", ok = false, chip = "unreadable")
     val n = ctx.sources.number(Source(page.title.ifBlank { url }, url))
-    return ToolResult("[$n] ${page.title}\n${page.text}", ok = true, chip = page.title.take(40))
+    return ToolResult("[$n] ${page.title}\n${page.text}", ok = true, chip = page.title.take(40) + if (page.via == "direct") "" else " (${page.via})")
   }
 }
 
@@ -256,7 +287,7 @@ internal fun today(): String = java.text.SimpleDateFormat("d MMMM yyyy", java.ut
 
 object CoreTools {
   fun all(app: Context): List<JonakiTool> = listOf(
-    StudySearchTool(app), WebSearchTool(app), WebFetchTool(app), CalculateTool(app), RunCodeTool(app),
+    StudySearchTool(app), WebSearchTool(app), JinaSearchTool(), WebFetchTool(app), CalculateTool(app), RunCodeTool(app),
     ReadPageTool(), ReadDocumentTool(), TodoTool(), MemoryTool(),
   )
 }

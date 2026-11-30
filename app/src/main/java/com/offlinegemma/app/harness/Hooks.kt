@@ -50,13 +50,13 @@ class OfflineGuard : Hook {
     }
   }
 
-  companion object { val WEB_TOOLS = setOf("web_search", "web_fetch") }
+  companion object { val WEB_TOOLS = setOf("web_search", "web_fetch", "jina_search") }
 }
 
 /** The same search twice in one turn only costs time: point the model back at what it already has. */
 class DuplicateGuard : Hook {
   override fun preTool(call: ToolCall, ctx: TurnContext): String? {
-    if (call.name !in setOf("web_search", "study_search")) return null
+    if (call.name !in setOf("web_search", "jina_search", "study_search")) return null
     val key = call.name + ":" + call.arg("query").lowercase().replace(Regex("\\s+"), " ")
     return if (!ctx.searched.add(key)) "You already ran this exact search; use the results above, or search different words." else null
   }
