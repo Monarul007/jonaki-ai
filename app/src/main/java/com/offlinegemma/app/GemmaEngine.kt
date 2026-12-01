@@ -128,17 +128,17 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
       ) + attempts.filter { "audio" !in it.first }
     } else attempts
     // Best mode first, skipping the ones that already failed on this phone for this model and app
-    // version — including one that was loading when the process died ([LoadPlan]).
+    // version — and one that the process died in twice while loading it ([LoadPlan]).
     val scope = LoadPlan.scope(model.name, BuildConfig.VERSION_CODE)
     val interrupted = prefs.loadingMode
     if (interrupted != null) {
-      Log.w(TAG, "The app died while loading '$interrupted'; skipping that mode")
+      Log.w(TAG, "The app died while loading '$interrupted'")
       if (interrupted.startsWith("$scope|")) {
-        prefs.failedModes = LoadPlan.recordFailure(prefs.failedModes, scope, interrupted.removePrefix("$scope|"))
+        prefs.failedModes = LoadPlan.recordInterrupted(prefs.failedModes, scope, interrupted.removePrefix("$scope|"))
       }
       prefs.loadingMode = null
     }
-    val names = LoadPlan.order(tried.map { it.first }, prefs.failedModes, interrupted, scope)
+    val names = LoadPlan.order(tried.map { it.first }, prefs.failedModes, scope)
     val ordered = names.mapNotNull { n -> tried.firstOrNull { it.first == n } }
     Log.i(TAG, "load order: $names")
     var lastError: Throwable? = null
@@ -149,6 +149,7 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
         prefs.loadingMode = "$scope|$name"
         candidate.initialize()
         prefs.loadingMode = null
+        prefs.failedModes = LoadPlan.recordLoaded(prefs.failedModes, scope, name)
         engine = candidate
         mode = name
         prefs.lastMode = name

@@ -853,7 +853,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     sources: List<Source>,
     attachments: List<Attachment>,
     voice: Boolean,
-    testCode: Boolean,
+    testCodeAsked: Boolean,
     codeFixed: Boolean,
     agentAllowed: Boolean,
     links: List<String>,
@@ -873,13 +873,17 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     AgentTrace.begin(asked, voice, gemma.model.name, false, agentAllowed)
     var fixCode: String? = null
     var findFigures: Pair<Long, String>? = null
+    // A coding problem, unless the turn turns out to be a photo of number work (set below).
+    var testCode = testCodeAsked
     job = scope.launch {
       try {
         chatReset?.join()
         if (rebuild != null) gemma.startChat(history(rebuild))
         // Pictures and voice go to the model only if this phone loaded the image/audio parts.
         val imageAtts = attachments.filter { it.kind == Attachment.Kind.IMAGE }
-        val images = if (gemma.canSee) imageAtts.mapNotNull { readBytes(it) } else emptyList()
+        var images = if (gemma.canSee) imageAtts.mapNotNull { readBytes(it) } else emptyList()
+        /** A close-up of the garbled question line(s) was added as a second picture. */
+        var closeUp = false
         val audio = if (gemma.canHear) attachments.filter { it.kind == Attachment.Kind.AUDIO }.mapNotNull { readBytes(it) } else emptyList()
 
         // The model's own eyes come first. Measured on a real 2208x2800 Bengali page it read the
@@ -889,29 +893,45 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         //
         // Reading the page costs ~1,300 characters of prompt on every turn, which is what made the
         // prefill slow enough to fail on a GPU-limited model — so it is a fallback, not a first pass.
+        //
+        // Measured again on the Xiaomi (2026-12-01) with a printed NCTB chemistry page: asked only to
+        // copy it, the model's eyes kept the layout but garbled the words (ব্যাপন → "বাগণ" on every
+        // line), and a cropped piece was no better; Tesseract read the same page almost word for word
+        // in 5 s. Students mostly photograph printed pages, so the text reader runs on every photo now,
+        // and the picture still goes along for diagrams and layout. Only the lines the question is
+        // about reach the prompt (pageFocus), which keeps the prefill small. Handwriting is the
+        // exception: Tesseract reads it as noise with low confidence, so a phone that can see drops
+        // the reading and keeps its own eyes.
+        // The agent harness keeps its own rule (its read_page tool reads the photo on demand).
+        val harnessTurn = prefs.harness && !testCode
         var ocrText = ""
-        if (imageAtts.isNotEmpty() && !gemma.canSee) {
+        if (imageAtts.isNotEmpty() && !Ocr.disabled && (!gemma.canSee || !harnessTurn)) {
           status = "Reading the text in the picture…"
           var worst = 100
           ocrText = imageAtts.mapNotNull { a ->
             val text = Ocr.readText(app, a.ocrPath ?: a.path)
             if (Ocr.lastConfidence >= 0) worst = minOf(worst, Ocr.lastConfidence)
-            text.takeIf { it.length >= 12 }
+            PageRead.dropNoise(text).takeIf { it.length >= 12 }
           }.joinToString("\n\n")
-          lowReadQuality = worst < 55
+          Log.i("ChatController", "photo read: ${ocrText.length} chars, confidence $worst, canSee=${gemma.canSee}")
+          // A reading the reader itself does not trust (handwriting, a blurred shot) would only
+          // mislead a model that can look at the picture; a phone that cannot see keeps it anyway.
+          val trusted = worst >= OCR_TRUST || !gemma.canSee
+          if (!trusted) ocrText = ""
+          lowReadQuality = !gemma.canSee && worst < OCR_TRUST
           status = null
           update(answerId) {
-            it.copy(tools = it.tools + if (ocrText.isNotBlank()) {
-              ToolUse("ocr", "read the picture", true, ocrText.take(2000))
-            } else {
-              ToolUse("ocr", "read the picture", false, "no readable text")
+            it.copy(tools = it.tools + when {
+              ocrText.isNotBlank() -> ToolUse("ocr", "read the picture", true, ocrText.take(2000))
+              !trusted -> ToolUse("ocr", "read the picture", false, "the text reader was unsure; the AI looked at the picture itself")
+              else -> ToolUse("ocr", "read the picture", false, "no readable text")
             })
           }
         }
 
         // The agent harness: the AI drives the turn (tools, checks, fixes). Code-test turns keep the old
         // path for now (they need the run-and-fix cycle that is not a harness tool yet).
-        if (prefs.harness && !testCode) {
+        if (harnessTurn) {
           runHarnessTurn(
             answerId, target, asked, modelText, images, audio, ocrText, voice,
             imagePaths = imageAtts.map { it.ocrPath ?: it.path },
@@ -924,8 +944,54 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // A photographed page is a study question the small model often gets confidently wrong,
         // and it rarely chooses to search by itself. So the app always looks it up first. The
         // trigger is the modality (a page read by OCR), not any word in it; the model writes the query.
+        //
+        // Read first, then answer: the lines the instruction points at ("short questions 1-3") are
+        // found first, offline too, shown to the student as "What I read", and from here on they ARE
+        // the question — for the study-file search, the answer key and the web lookup. Searching with
+        // the instruction's own words instead pulled an unrelated answer key (সুশাসন) into a chemistry
+        // page, and the model answered it as "question 4".
         pageFocus = ""
-        val research = if (ocrText.isNotBlank() && prefs.webSearch && Tools.online(app)) {
+        pageNeedsCalc = false
+        if (ocrText.isNotBlank()) {
+          pageFocus = findPageFocus(ocrText, modelText)
+          // Proofread the question lines against a close-up of them before anyone sees or uses them.
+          // The text reader gets whole words right and small marks wrong — "NH₃" read as "NH,",
+          // "HCl" as "HCI", "৩." as "©.", "স্ফুটনাংক" as "স্কুটনাংক", "100° C" as "100” 0 ”" — while
+          // the model copies a short strip of print exactly. The reader's lines stay the anchor:
+          // a corrected line is only taken when it is close to what the reader saw (PageRead.proofread).
+          if (pageFocus.isNotBlank() && images.size == 1 && imageAtts.size == 1) {
+            pageFocus = proofreadLines(pageFocus, imageAtts[0].ocrPath ?: imageAtts[0].path)
+          }
+          val read = PageRead.plain(pageFocus.ifBlank { ocrText })
+          if (read.isNotBlank()) {
+            update(answerId) { it.copy(tools = it.tools + ToolUse(PageRead.TOOL, "what I read", true, read.take(1500))) }
+          }
+        }
+        val pageQuestion = PageRead.plain(pageFocus)
+        // A question line the reader garbled around a number ("100°C" -> "100” 0 ”") is shown to the
+        // model up close as well: it copies a short strip exactly, but cannot make out one line on a
+        // whole page. Only for one photo, where the reader's line boxes belong to that photo.
+        if (images.size == 1 && imageAtts.size == 1 && pageFocus.isNotBlank()) {
+          val boxes = PageRead.lines(pageFocus).filterValues { PageRead.garbled(it) }.keys
+            .mapNotNull { Ocr.lastLineBoxes[it] }
+          if (boxes.isNotEmpty()) {
+            lineCloseUp(imageAtts[0].ocrPath ?: imageAtts[0].path, boxes)?.let { bytes ->
+              images = images + bytes
+              closeUp = true
+              Log.i("ChatController", "close-up of ${boxes.size} garbled line(s): ${bytes.size} bytes")
+            }
+          }
+        }
+        // A page of number work goes to the calculator, not the web: the binary screenshot's search
+        // found a converter page whose sample text ("Plant trees") the answer then trusted over the
+        // phone's exact result ("Notsunya"). The same rule typed questions already follow.
+        val pageNumbers = pageQuestion.ifBlank { PageRead.plain(ocrText) }
+        val photoCalc = ocrText.isNotBlank() && pageNumbers.isNotBlank() && !voice &&
+          (pageNeedsCalc || PageRead.mostlyNumbers(pageNumbers))
+        // "What does the binary code mean?" names code but is number work: the phone computes it, and
+        // the coding path (answer with a JavaScript block, then run it) switched off the result checks.
+        if (photoCalc) testCode = false
+        val research = if (ocrText.isNotBlank() && !photoCalc && prefs.webSearch && Tools.online(app)) {
           researchPage(answerId, ocrText, modelText, topic ?: asked, found)
         } else ""
 
@@ -943,9 +1009,18 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // ignoring what you had fed it.
         var knowledge = ""
         var bindingKey: Adjudicator.Key? = null
+        // What an answer key must answer. For a photo only ONE question read from the page can be
+        // bound: a key that matches one of three asked questions would cap and overwrite the answer
+        // to all three.
+        val keyQuestion: String? = if (ocrText.isNotBlank()) {
+          pageQuestion.takeIf { PageRead.singleQuestion(it) }
+        } else topic ?: asked
         /** The web query the first round actually used, so a retry does not repeat it verbatim. */
         var planQueryUsed: String? = null
+        // A photo's question is the text on the page, not the instruction typed under it.
         val searchFor = when {
+          pageQuestion.isNotBlank() -> pageQuestion
+          ocrText.isNotBlank() -> PageRead.plain(ocrText)
           topic != null -> topic
           !voice -> modelText      // typed with no words of its own (attachment only), as before
           else -> ""
@@ -998,7 +1073,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             // Decided here, where the passages exist, and used further down to suppress a competing
             // web block. A study passage that states the answer settles the question.
             bindingKey = hits.asSequence()
-              .mapNotNull { p -> Adjudicator.answerKey(p)?.takeIf { k -> Adjudicator.answers(k, topic ?: asked) } }
+              .mapNotNull { p -> Adjudicator.answerKey(p)?.takeIf { k -> keyQuestion != null && Adjudicator.answers(k, keyQuestion) } }
               .firstOrNull()
             knowledge = buildString {
               // "Say it comes from my study files" was an instruction to *claim*, not to check: a
@@ -1056,6 +1131,14 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // the number out exactly and the answer uses it. Offline too: the calculator needs no internet.
         val numbered = mutableListOf<Source>()
         var calcNote = ""
+        // A photo's sums and conversions are worked out by the phone too: the binary on a screenshot
+        // was copied exactly, then converted in the model's head to the wrong letters ("Fgtkufua"
+        // for "Notsunya").
+        // A page that is mostly numbers (the binary screenshot; the focus step said NO there) is
+        // number work whatever the model thought.
+        if (photoCalc) {
+          calcNote = workedSteps(answerId, pageNumbers + "\n\n(" + modelText.take(200) + ")")
+        }
         var choices = false
         var numericQ = false
         // The sum the planner asked the phone to compute, if any. When this is set the number is
@@ -1302,6 +1385,13 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
           append(modelText)
           // Verified numbers come first: a note placed after a page of study material was ignored.
           if (calcNote.isNotBlank()) append("\n\n").append(calcNote)
+          // The binary screenshot was worked out exactly ("Notsunya"), and the answer still wrote a
+          // broken decoder in JavaScript because the question said "code". For a photo the phone has
+          // already computed, the result IS the answer.
+          if (calcNote.isNotBlank() && ocrText.isNotBlank()) {
+            append("\n[These results answer the question on my photo. Give the final result first, in ")
+            append("plain sentences, and show the steps with these exact numbers. Do not write any code.]")
+          }
           if (knowledge.isNotBlank()) append("\n\n").append(knowledge)
           if (webBlock.isNotBlank()) {
             append("\n\n").append(webBlock)
@@ -1369,8 +1459,13 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             append("\n\n").append(ocrRule()).append("\n")
             if (images.isNotEmpty()) {
               append("[The picture itself is attached as well. Use it to check the layout and anything ")
-              append("the text reading may have got wrong, such as printed numbering; for small print the ")
-              append("text reading is usually more reliable.]\n")
+              append("the text reading may have got wrong, such as printed numbering; for words the ")
+              append("text reading is usually more reliable. Stray marks inside a number, unit or symbol ")
+              append("(quote marks, a lone 0, ©) are misreadings: read that number or symbol from the picture.]\n")
+              if (closeUp) {
+                append("[The second picture is a close-up of the line(s) the text reading garbled. Read the ")
+                append("numbers and symbols of those lines from it, and use what it shows.]\n")
+              }
             }
             // Only the lines the question is about, when the research step found them: a smaller
             // prompt answers faster and stays in one language.
@@ -1379,7 +1474,14 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             else append(ocrText)
             if (research.isNotBlank()) {
               append("\n\n[Web results for checking the facts. Where they disagree with your memory, ")
-              append("trust them. Name the source you used.]\n")
+              // "Name the source" made the model type the web address itself, wrongly ("C-02-Q1118"
+              // for C-02-Q118); the sources are listed under the answer by the app.
+              // A page that ASKS a similar question the other way round ("why is HCl faster than NH3")
+              // was taken as a fact, and the answer came out reversed.
+              append("trust them. A page may ask a similar question with the facts the other way round: a ")
+              append("question on a web page is not a fact, only its answers are; answer the question on my ")
+              append("page exactly as it is asked. Do not write web addresses or a sources line: the app lists the ")
+              append("sources under the answer.]\n")
               append(research)
             }
             // The user's instruction is the only scope; keep it last, after the page text.
@@ -1388,6 +1490,13 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             append("\". Answer only what it asks; if it asks for one part, answer only that part. If a ")
             append("diagram or picture would clearly help, add one line [FIGURE: English search words for ")
             append("it]. The page text above is reference only.]")
+            // Last, where the model follows it: placed only with the other notes up top, the phone's
+            // exact "Notsunya" lost to a made-up "Hello World!".
+            if (photoCalc && lastWorkedResult.isNotBlank()) {
+              append("\n\n[The phone's calculator worked this out exactly; the final result is: ")
+              append(lastWorkedResult)
+              append(". Start your answer with this result and do not give any other result.]")
+            }
           } else if (!gemma.canSee && imageAtts.isNotEmpty()) {
             append("\n[This phone could not read the attached picture. Tell me that the picture's text could ")
             append("not be read on this phone; do not say that no picture was attached.]")
@@ -1467,6 +1576,12 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             kotlinx.coroutines.withTimeout(limit) {
               StallGuard.collect(flow, FIRST_TOKEN_MS, STALL_MS, progress = { gemma.lastThought.length }) { piece ->
                 out += piece
+                // A reply stuck repeating itself is cut where the loop began and stopped.
+                LoopGuard.loopStart(out)?.let { at ->
+                  out = out.substring(0, at).trimEnd()
+                  if (!rewriting) update(answerId) { it.copy(text = if (bengaliAnswer) keepBengali(out) else out) }
+                  throw StallException("the reply was repeating itself")
+                }
                 // A review/verification rewrite is buffered off-screen; the first answer stays visible.
                 if (!rewriting) {
                   val shown = if (agent) Tools.stripCalls(out) else out
@@ -1815,13 +1930,26 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         val key = bindingKey
         if (key != null && !testCode) {
           update(answerId) { line ->
-            val fixed = Adjudicator.enforce(line.text, key, topic ?: asked, bengaliAnswer)
+            val fixed = Adjudicator.enforce(line.text, key, keyQuestion ?: topic ?: asked, bengaliAnswer)
             if (fixed != null) {
               Log.i("ChatController", "key enforced: '${line.text.take(40)}' -> '${fixed.take(40)}'")
               AgentTrace.note("ADJUDICATE", "answer contradicted key '${key.answer}'; replaced")
               line.copy(text = fixed)
             } else line
           }
+        }
+        // The phone's exact result must reach the student even when the model wrote another one. An
+        // answer that never states it was written from the model's own guess (measured: "Nonsu pie",
+        // "Hello World!", "Plant trees" for "Notsunya" with the result in the prompt), so its working is
+        // wrong too: the student gets the calculator's result and steps instead, labelled as such,
+        // never two different answers side by side.
+        val worked = lastWorkedResult
+        if (photoCalc && worked.isNotBlank() && !testCode) update(answerId) {
+          if (it.text.contains(worked)) it
+          else it.copy(
+            text = (if (bengaliAnswer) "**ফোনের ক্যালকুলেটরে হিসাব করা ফল: $worked**\n\nধাপগুলো:\n"
+            else "**Worked out by the phone's calculator: $worked**\n\nThe steps:\n") + lastWorkedSteps,
+          )
         }
         if (!testCode) update(answerId) {
           // Never leave an empty bubble: a last-resort message is better than silence.
@@ -2095,23 +2223,102 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
   /** The page lines the research step found the question to be about ("" = use the whole page). */
   private var pageFocus = ""
 
-  private suspend fun researchPage(
-    answerId: Long, page: String, ask: String, question: String, found: MutableList<Source>,
-  ): String {
-    // Two small steps a small model can do. Step 1: copy the page lines the question is about (it
-    // may point at them by number or position). Step 2: a search phrase for that content. The app
-    // only passes the copied text along; it never interprets the reply.
-    status = "Finding what the question is about…"
+  /**
+   * The page lines the instruction points at ("short questions 1-3", "the second one"), copied by the
+   * model with their [Line N] tags; "" when it could not tell. The app only passes the copied lines
+   * along — [PageRead.keepRealLines] drops any line that is not on the page, so the model cannot
+   * slip in a question of its own. Offline too: it needs no internet.
+   */
+  private suspend fun findPageFocus(page: String, ask: String): String {
+    status = "Finding the question you mean…"
     val about = runCatching {
       gemma.oneShot(
         "Page text (each line tagged with its position):\n${page.take(1500)}\n\nMy instruction: ${ask.take(300)}\n\n" +
           "Copy, word for word, the question my instruction asks about and the page lines it refers " +
-          "to (by number or position). Reply with those lines only, each with its [Line N] tag.",
-        160,
+          "to (by number or position), each with its [Line N] tag. Then add one last line: CALC: YES " +
+          "if answering needs arithmetic or converting numbers (such as binary to decimal), otherwise CALC: NO.",
+        220,
       ).trim()
     }.getOrDefault("")
-    Log.i("ChatController", "page research about='${about.take(200)}'")
-    pageFocus = about
+    // oneShot closed the chat; reopen it without the turn being answered now.
+    gemma.startChat(history(work.lines.dropLast(2)))
+    status = null
+    // The model decides whether the page needs numbers worked out; the app only reads its label.
+    pageNeedsCalc = PageRead.saysCalc(about)
+    val kept = PageRead.keepRealLines(about, page)
+    Log.i("ChatController", "page focus: '${kept.take(200)}' calc=$pageNeedsCalc (model said ${about.length} chars)")
+    return kept
+  }
+
+  /** [focus]'s lines corrected against a close-up of them in the photo at [path]; [focus] when that cannot be done. */
+  private suspend fun proofreadLines(focus: String, path: String): String {
+    val tagged = PageRead.lines(focus)
+    if (tagged.isEmpty() || tagged.size > PageRead.PROOFREAD_MAX_LINES) return focus
+    val boxes = tagged.keys.mapNotNull { Ocr.lastLineBoxes[it] }
+    if (boxes.size != tagged.size) return focus
+    val strip = lineCloseUp(path, boxes) ?: return focus
+    status = "Checking what I read…"
+    val started = System.currentTimeMillis()
+    val reply = runCatching {
+      // Blind on purpose: shown the reader's lines first, the model handed them back unchanged,
+      // mistakes and all. Asked only to copy the picture, it read the same strip correctly.
+      gemma.oneShot(
+        "Copy exactly the text in this picture, line by line. Only the text, nothing else.",
+        360,
+        image = strip,
+        role = "You copy printed text from a picture exactly, letter by letter.",
+      )
+    }.getOrDefault("")
+    gemma.startChat(history(work.lines.dropLast(2)))
+    status = null
+    Log.i("ChatController", "proofread copy: '${reply.take(400)}'")
+    val fixed = PageRead.proofread(focus, reply)
+    Log.i(
+      "ChatController",
+      "proofread ${tagged.size} line(s) in ${System.currentTimeMillis() - started} ms: " +
+        "'${PageRead.plain(focus).take(160)}' -> '${PageRead.plain(fixed).take(160)}'",
+    )
+    return fixed
+  }
+
+  /** The focus step said the photo's question needs arithmetic or a number conversion. */
+  private var pageNeedsCalc = false
+
+  private suspend fun researchPage(
+    answerId: Long, page: String, ask: String, question: String, found: MutableList<Source>,
+  ): String {
+    // Each question read from the page is searched AS WRITTEN, one search per question. The model's
+    // own English phrase for the whole page missed: "Ionic compound solubility" for three questions on
+    // iodine, NH3 and boiling water, while the same NH3 question typed as-is found a page with the
+    // exact answer. A question's own words are what a search engine matches best, and no model step
+    // is needed to write them.
+    // No focus found: the page's own items are the questions (the first few).
+    val asked = PageRead.questions(PageRead.plain(pageFocus.ifBlank { page }))
+    if (asked.isNotEmpty()) {
+      val each = (WEB_PAGE_BUDGET / asked.size).coerceAtLeast(450)
+      return buildString {
+        for (q in asked) {
+          val query = PageRead.searchQuery(q)
+          if (query.isBlank()) continue
+          val before = found.size
+          val results = runTool(answerId, Tools.Call("web_search", mapOf("query" to query)), question, found)
+          if (results.isBlank() || results.startsWith("Error") || results.startsWith("No results")) continue
+          val top = found.drop(before).firstOrNull { it.url.startsWith("http") }
+          val pageText = top?.let {
+            runTool(answerId, Tools.Call("web_fetch", mapOf("url" to it.url, "query" to query)), question, found)
+          }.orEmpty()
+          val usable = pageText.isNotBlank() && !pageText.startsWith("Error") &&
+            !pageText.startsWith("The page came back almost empty")
+          append("\nFor the question \"").append(query.take(120)).append("\":\n")
+          append(results.take(each * 2 / 5))
+          if (usable) append("\nFrom ${top?.url}:\n").append(pageText.take(each * 3 / 5))
+          append("\n")
+        }
+        Log.i("ChatController", "page research: ${asked.size} question(s) searched as written, ${length} chars")
+      }.trim()
+    }
+    // No question lines to search (the whole page, or nothing found): the model writes one phrase.
+    val about = pageFocus
     status = "Planning what to look up…"
     val raw = runCatching {
       gemma.oneShot(
@@ -2231,7 +2438,14 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
    * The model's set-up for a word problem, computed step by step by the phone ([WorkedSteps]).
    * "" when the model's steps do not parse or do not run — the turn then goes on as before.
    */
+  /** The last step's value from the latest [workedSteps]: the result the set-up was built to reach. */
+  private var lastWorkedResult = ""
+  /** The latest [workedSteps] as "- what: value" lines, shown when the model's answer ignores them. */
+  private var lastWorkedSteps = ""
+
   private suspend fun workedSteps(answerId: Long, question: String): String {
+    lastWorkedResult = ""
+    lastWorkedSteps = ""
     status = "Calculating…"
     val started = System.currentTimeMillis()
     // The chat is reopened AFTER the side job returns, never from its restore callback: the callback
@@ -2244,7 +2458,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     val steps = WorkedSteps.parse(raw)
     if (steps.isEmpty()) {
       status = null
-      Log.i("ChatController", "worked steps: none usable in ${raw.take(80).replace('\n', ' ')}")
+      Log.i("ChatController", "worked steps: none usable in ${raw.take(1500).replace('\n', '⏎')}")
       return ""
     }
     val program = WorkedSteps.program(raw, steps)
@@ -2257,6 +2471,8 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     }
     status = null
     Log.i("ChatController", "worked steps: ${results.size}/${steps.size} computed in $ms ms")
+    lastWorkedResult = results.lastOrNull()?.third.orEmpty()
+    lastWorkedSteps = results.joinToString("\n") { (s, name, v) -> "- ${s.note.ifBlank { name }}: $v" }
     return if (results.isEmpty()) "" else WorkedSteps.note(results)
   }
 
@@ -2438,6 +2654,31 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
   var onAnswerDone: ((ChatLine) -> Unit)? = null
 
   private fun readBytes(a: Attachment) = runCatching { java.io.File(a.path).readBytes() }.getOrNull()
+
+  /** The strip of the photo at [path] that holds [boxes] (the file's pixels), as a JPEG; null if it fails. */
+  private fun lineCloseUp(path: String, boxes: List<android.graphics.Rect>): ByteArray? = runCatching {
+    val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeFile(path, opts)
+    val w = opts.outWidth
+    val h = opts.outHeight
+    val u = android.graphics.Rect(boxes.first()).apply { boxes.drop(1).forEach { union(it) } }
+    val pad = (boxes.maxOf { it.height() } / 2).coerceAtLeast(8)
+    val area = android.graphics.Rect(
+      (u.left - pad).coerceAtLeast(0), (u.top - pad).coerceAtLeast(0),
+      (u.right + pad).coerceAtMost(w), (u.bottom + pad).coerceAtMost(h),
+    )
+    if (area.width() < 16 || area.height() < 8) return@runCatching null
+    @Suppress("DEPRECATION")
+    val decoder = android.graphics.BitmapRegionDecoder.newInstance(path, false) ?: return@runCatching null
+    val strip = try { decoder.decodeRegion(area, null) } finally { decoder.recycle() }
+    java.io.ByteArrayOutputStream().also { out ->
+      strip.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, out)
+      strip.recycle()
+    }.toByteArray().also { bytes ->
+      // The last close-up, kept in the cache so a test can look at exactly what the model was shown.
+      if (BuildConfig.DEBUG) runCatching { java.io.File(app.cacheDir, "last_closeup.jpg").writeBytes(bytes) }
+    }
+  }.getOrNull()
 
   fun stop() {
     harnessLoop?.cancel()
@@ -2875,6 +3116,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
      */
     const val ANSWER_KEY_MAX_OUTPUT = 200
     const val IMAGE_TOKENS = 280 // Gemma's vision budget per picture (same as agent.py)
+    /** Web text for a photo's questions, shared between them (the 4096-token window holds the picture too). */
+    const val WEB_PAGE_BUDGET = 1500
+    /** Tesseract's mean confidence below which its reading of a photo is not used (handwriting). */
+    const val OCR_TRUST = 55
     const val AUDIO_TOKENS_PER_SEC = 25
     /** Reference passages per answer, and how much of each to include. */
     const val KNOWLEDGE_PASSAGES = 3
@@ -2897,7 +3142,9 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       append("each line with its position as [Line 1], [Line 2], … OCR makes mistakes: words can be ")
       append("misread, and small raised or lowered characters, symbols and printed numbering are often ")
       append("wrong. Silently repair what the context makes clear. Never copy garbled text into your ")
-      append("answer: write it correctly, or describe it in words if you are not sure. When a question ")
+      append("answer: write it correctly, or describe it in words if you are not sure. When you repeat a ")
+      append("question as a heading, spell every word correctly, fixing what the reading got wrong. ")
+      append("When a question ")
       append("points to part of the page by number or position, count the lines it means by their ")
       append("position, because the printed numbering may be misread. If the page holds several ")
       append("questions, answer only the one I ask for, or each separately if I ask for all. Start each ")
@@ -2905,14 +3152,15 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       append("sentences; add a formula, example, steps or code only when the question needs it. Stay on ")
       append("what was asked. For an explanatory answer, add one line [FIGURE: English search words] ")
       append("where a picture would help. Write in one language only (technical names in brackets are ")
-      append("fine). Do not say that no picture was attached.]")
+      append("fine; never an English word in the middle of a Bengali sentence). Do not say that no ")
+      append("picture was attached.]")
     }
 
     /** After an OCR answer: a generic correctness pass. */
     internal fun reviewRule(withWeb: Boolean = false): String = buildString {
       if (withWeb) {
         append("Check every fact in your previous answer against the web results above. ")
-        append("Where they disagree, the web results win. Name the source you used. ")
+        append("Where they disagree, the web results win. Do not write web addresses. ")
       }
       append("Rewrite your previous answer, correcting any factual mistake. Do not comment on this ")
       append("request or mention that you are checking; output only the corrected answer. Keep every ")

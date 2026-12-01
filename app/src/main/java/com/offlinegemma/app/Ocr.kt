@@ -69,6 +69,18 @@ object Ocr {
     private set
 
   /**
+   * Where each [Line N] of the last page sits in the photo file that was read (its own pixels).
+   * Used to show the model one garbled line up close: it copies a short strip exactly, while a whole
+   * page reaches it too small to read a "100°C" that the text reader turned into "100” 0 ”".
+   */
+  @Volatile var lastLineBoxes: Map<Int, android.graphics.Rect> = emptyMap()
+    private set
+
+  // How the last photo was enlarged and framed for reading, to map boxes back to the file.
+  private var readScale = 1f
+  private var readMargin = 0
+
+  /**
    * Developer test only: read nothing, so the picture goes to the model alone. This separates what
    * the model actually sees (its own vision) from what the phone's text reader supplied, which is
    * the only way to tell whether the OCR pass is helping or quietly doing all the work.
@@ -77,6 +89,7 @@ object Ocr {
 
   suspend fun readText(context: Context, path: String): String = lock.withLock {
     if (disabled) return@withLock ""
+    lastLineBoxes = emptyMap()
     overrideText?.let { return@withLock numberLines(it.trim()) }
     withContext(Dispatchers.IO) {
       runCatching {
@@ -137,16 +150,20 @@ object Ocr {
     val it = mixed.resultIterator ?: return ""
     val out = StringBuilder()
     var swapped = 0
+    // One box per line, in the same order as the lines of `out`.
+    val lineBoxes = mutableListOf<android.graphics.Rect>()
     try {
       it.begin()
       do {
         val w = it.getUTF8Text(word) ?: continue
-        if (it.isAtBeginningOf(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE) && out.isNotEmpty()) out.append("\n")
+        val newLine = it.isAtBeginningOf(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE) && out.isNotEmpty()
+        if (newLine) out.append("\n")
         else if (out.isNotEmpty()) out.append(' ')
         var best = w
         // A purely Bengali word (Bengali letters/digits and punctuation) is Tesseract's job.
         val pureBengali = w.none { c -> c.isLetterOrDigit() && c !in 'ঀ'..'৿' }
         val r = it.getBoundingRect(word)
+        if (newLine || lineBoxes.isEmpty()) lineBoxes += android.graphics.Rect(r) else lineBoxes.last().union(r)
         // ML Kit words whose centre lies inside this word's box (the two readers split differently).
         val match = elements.filter { e -> r.contains(e.boundingBox!!.centerX(), e.boundingBox!!.centerY()) }
         val e = match.joinToString(" ") { m -> m.text }
@@ -171,6 +188,18 @@ object Ocr {
       it.delete()
     }
     android.util.Log.i("Ocr", "re-read: $swapped words replaced")
+    // The same numbering as numberLines (blank lines are not counted), boxes in the file's pixels.
+    val lines = out.toString().split("\n")
+    if (lines.size == lineBoxes.size) {
+      var n = 0
+      lastLineBoxes = lines.indices.filter { i -> lines[i].isNotBlank() }.associate { i ->
+        val b = lineBoxes[i]
+        ++n to android.graphics.Rect(
+          ((b.left - readMargin) / readScale).toInt(), ((b.top - readMargin) / readScale).toInt(),
+          ((b.right - readMargin) / readScale).toInt(), ((b.bottom - readMargin) / readScale).toInt(),
+        )
+      }
+    }
     return numberLines(out.toString().trim())
   }
 
@@ -220,6 +249,7 @@ object Ocr {
     val raw = BitmapFactory.decodeFile(file.path, BitmapFactory.Options()) ?: return null
     val longest = maxOf(raw.width, raw.height)
     val scale = (TARGET_LONG_SIDE / longest).coerceIn(1f, 4f)
+    readScale = if (scale <= 1.05f) 1f else scale
     val scaled = if (scale <= 1.05f) raw else Bitmap.createScaledBitmap(
       raw,
       (raw.width * scale).toInt().coerceAtLeast(1),
@@ -235,6 +265,7 @@ object Ocr {
    */
   private fun withMargin(src: Bitmap): Bitmap {
     val m = (minOf(src.width, src.height) / 8).coerceIn(24, 120)
+    readMargin = m
     val out = Bitmap.createBitmap(src.width + 2 * m, src.height + 2 * m, Bitmap.Config.ARGB_8888)
     Canvas(out).apply {
       drawColor(android.graphics.Color.WHITE)

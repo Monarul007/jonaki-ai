@@ -11,13 +11,19 @@ package com.offlinegemma.app
  * numbers. If the steps do not parse or do not run, the turn goes on exactly as before.
  */
 object WorkedSteps {
+  private const val MAX_STEPS = 32
+
   data class Step(val name: String, val note: String)
 
   fun prompt(question: String) =
     "Solve this problem as a short JavaScript calculation, one step per line, in this exact form:\n" +
       "const name = expression; // what this step is\n" +
       "Use only numbers from the problem and names you defined above. Use + - * / ( ) ** and Math " +
-      "functions. No other code, no explanation, no final answer in words.\n\nProblem: $question"
+      "functions; write a binary number as 0b…, a hex number as 0x…, and turn a character code into " +
+      "its letter with String.fromCharCode(code). No strings in quotes, no loops, no functions of your " +
+      "own, no other code, no explanation, no final answer in words. For example, two bytes to letters:\n" +
+      "const b1 = 0b01001000; // first byte\nconst b2 = 0b01101001; // second byte\n" +
+      "const text = String.fromCharCode(b1, b2); // the letters\n\nProblem: $question"
 
   // Matched on the code part only (the "// comment" is split off first): a pattern that stopped at
   // "/" to find the comment also stopped at every division.
@@ -26,8 +32,9 @@ object WorkedSteps {
 
   /** The steps of a reply, or empty when it is not a clean list of named calculations. */
   fun parse(reply: String): List<Step> {
-    val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("```") }
-    if (lines.isEmpty() || lines.size > 12) return emptyList()
+    val lines = codeLines(reply)
+    // 8 bytes of binary and their letters already take 17 steps; 12 threw that set-up away.
+    if (lines.isEmpty() || lines.size > MAX_STEPS) return emptyList()
     val steps = mutableListOf<Step>()
     for (l in lines) {
       val m = STEP.find(l.substringBefore("//")) ?: return emptyList()
@@ -35,16 +42,27 @@ object WorkedSteps {
       // Only arithmetic: no strings, no calls other than Math.*, nothing that could loop or reach out.
       if (!ALLOWED.matches(expr)) return emptyList()
       val calls = Regex("""([A-Za-z_][\w.]*)\s*\(""").findAll(expr).map { it.groupValues[1] }
-      if (calls.any { !it.startsWith("Math.") }) return emptyList()
+      // String.fromCharCode only turns a number into a letter (binary/ASCII questions); it reads
+      // nothing and reaches nothing.
+      if (calls.any { !it.startsWith("Math.") && it != "String.fromCharCode" }) return emptyList()
       steps += Step(m.groupValues[1], l.substringAfter("//", "").trim())
     }
     return steps
   }
 
+  /**
+   * The reply's code lines, without fences, comments-only lines and the model's own print lines: the
+   * app prints every step itself. Measured: a perfect 9-step binary set-up was thrown away for one
+   * trailing `console.log(char1);`.
+   */
+  private fun codeLines(reply: String): List<String> =
+    reply.lines().map { it.trim() }.filter {
+      it.isNotEmpty() && !it.startsWith("```") && !it.startsWith("//") && !it.startsWith("console.log(")
+    }
+
   /** The program to run: the model's lines plus one printed "name = value" per step. */
   fun program(reply: String, steps: List<Step>): String {
-    val code = reply.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("```") }
-      .joinToString("\n") { it.substringBefore("//").trim() }
+    val code = codeLines(reply).joinToString("\n") { it.substringBefore("//").trim() }
     return code + "\n" + steps.joinToString("\n") { "console.log('${it.name} = ' + ${it.name});" }
   }
 

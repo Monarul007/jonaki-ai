@@ -117,6 +117,20 @@ isolated but doubles KV memory, so it is not used; `ResponseFormat.json` needs `
   digits and `²³⁵U` read fine at that size; a dense multiple-choice option grid can be missed. So a photo
   goes to the model first and `read_page` runs Tesseract **on demand** (once per turn) when the model
   asks. OCR on every turn cost ~1300 prompt characters and made the prefill fail on this GPU.
+  (That is the harness. The default path changed in 1.0.27, next point.)
+- **Printed Bengali: read first, then answer (default path, 1.0.27, `PageRead.kt`).** Measured on the
+  Xiaomi with a real NCTB page: the model's eyes garble Bengali words ("ব্যাপন" → "বাগণ", a crop did not
+  help); Tesseract reads the words but garbles small marks ("NH₃" → "NH,", "HCl" → "HCI", "৩." → "©.",
+  "100° C" → "100” 0 ”"); the model copying a SHORT close-up strip blind gets the marks right and
+  changes Bengali words. So: OCR on every photo (dropped when its confidence < 55 on a seeing phone —
+  handwriting) → focus step picks the asked lines → blind close-up copy merged word by word
+  (`PageRead.merge`: Bengali words from OCR, everything else from the copy; shown the OCR text first,
+  the model just echoed it) → those lines are the question for study search, answer key and web
+  (one search per question, as printed). Number work (`CALC: YES` or mostly digits) skips the web and
+  goes to `WorkedSteps`; an answer that never states the computed result is replaced by the
+  calculator's steps. `LoopGuard` stops a reply repeating itself ("1111…"). Photo turns take ~90–110 s.
+- **`LoadPlan`: one interrupted load is a suspect, two are a failure.** An `adb install` during the GPU
+  load used to put the phone on the CPU for the whole version.
 - **A 574×280 test page proves nothing about vision.** The engine upscales it to 1104×528; use the
   2208×2800 `evals/pages/bn_exam_hires.png` instead.
 - **`MAX_OUTPUT` in tokens is not a character budget.** 2048 tokens of Bengali with LaTeX is only ~260

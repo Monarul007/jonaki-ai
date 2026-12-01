@@ -49,3 +49,26 @@ object StallGuard {
     dog.cancel()
   }
 }
+
+/**
+ * A reply that has fallen into a loop: the same short piece written over and over. Measured on the
+ * phone: asked about a binary screenshot, the model began a string of 0s and 1s and never stopped —
+ * thousands of "1" until the time limit. Streaming kept "progressing", so the stall guard could not
+ * see it. Structure only: a piece of up to [MAX_PERIOD] characters repeated to fill [WINDOW].
+ */
+object LoopGuard {
+  private const val WINDOW = 240
+  private const val MAX_PERIOD = 24
+
+  /** Where the loop in [text] starts, or null when its end is not a loop. */
+  fun loopStart(text: String): Int? {
+    if (text.length < WINDOW) return null
+    val tail = text.substring(text.length - WINDOW)
+    val period = (1..MAX_PERIOD).firstOrNull { p -> (p until tail.length).all { i -> tail[i] == tail[i - p] } }
+      ?: return null
+    // Walk back to where the repetition began.
+    var start = text.length - WINDOW
+    while (start > 0 && text[start - 1] == text[start - 1 + period]) start--
+    return start
+  }
+}

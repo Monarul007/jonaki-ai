@@ -50,6 +50,24 @@ class WorkedStepsTest {
     assertTrue(WorkedSteps.parse("").isEmpty())
   }
 
+  /** The binary screenshot: the phone, not the model, turns the bytes into letters. */
+  @Test fun binaryBecomesLettersOnThePhone() {
+    val steps = WorkedSteps.parse("const a = 0b01001110; // first byte\nconst c = String.fromCharCode(a, 0b01101111); // letters")
+    assertEquals(listOf("a", "c"), steps.map { it.name })
+    assertTrue(WorkedSteps.parse("const x = String.raw(1);").isEmpty())
+  }
+
+  /** The phone's real reply: nine right steps and the model's own print line at the end. */
+  @Test fun theModelsOwnPrintLineIsIgnored() {
+    val reply = (1..8).joinToString("\n") { "const byte$it = 0b0100111$it; // byte $it".replace("0b0100111$it", "0b01001110") } +
+      "\nconst char1 = String.fromCharCode(byte1, byte2); // Convert bytes to character\nconsole.log(char1);"
+    val steps = WorkedSteps.parse(reply)
+    assertEquals(9, steps.size)
+    assertTrue(!WorkedSteps.program(reply, steps).contains("console.log(char1);"))
+    val res = WorkedSteps.results("char1 = Notsunya", steps)
+    assertEquals("Notsunya", res.single().third)
+  }
+
   @Test fun aStepThatDoesNotComputeIsLeftOut() {
     val steps = WorkedSteps.parse("const a = 1 / 0; // bad\nconst b = 2; // fine")
     val res = WorkedSteps.results("a = Infinity\nb = 2", steps)

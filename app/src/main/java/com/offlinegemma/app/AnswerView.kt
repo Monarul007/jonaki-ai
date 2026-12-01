@@ -135,6 +135,7 @@ fun Answer(
     if (line.tools.isNotEmpty() || line.thought.isNotBlank() || (!line.done && chat?.status != null)) {
       WorkPanel(line, chat?.status)
     }
+    PageReadCard(line, chat)
     if (line.text.isEmpty() && !line.done) {
       Shimmer(
         chat?.queuePosition(line.id)?.let { ahead ->
@@ -592,7 +593,7 @@ internal fun toolSummary(tools: List<ToolUse>): String {
   if (pages > 0) parts += if (pages == 1) "read 1 page" else "read $pages pages"
   else if (count("web_fetch") > 0) parts += "couldn't open the pages"
   if (count("run_js") + count("run_python") > 0) parts += "ran the code"
-  val known = setOf("plan", "knowledge", "ocr", "read_document", "calculate", "web_search", "web_fetch", "run_js", "run_python")
+  val known = setOf("plan", "knowledge", "ocr", PageRead.TOOL, "read_document", "calculate", "web_search", "web_fetch", "run_js", "run_python")
   tools.filter { it.name !in known }.map { it.name }.distinct().forEach { parts += it }
   return parts.joinToString(" · ").replaceFirstChar { it.uppercase() }
 }
@@ -602,6 +603,7 @@ private fun toolLabel(t: ToolUse) = when (t.name) {
   "web_search" -> "Searched: ${t.detail}"
   "web_fetch" -> "Read: ${t.detail.removePrefix("https://").removePrefix("www.")}"
   "ocr" -> if (t.ok == false) "Couldn't read the picture" else "Read the picture"
+  PageRead.TOOL -> "Found the question in the picture"
   "run_js" -> if (t.ok == false) "Code test failed" else "Ran code"
   "calculate" -> if (t.ok == true) "Calculated: ${t.detail} = ${t.result}" else "Calculated: ${t.detail}"
   "run_python" -> if (t.ok == false) "Python failed" else "Ran Python"
@@ -846,6 +848,40 @@ private fun TableBlock(t: Markdown.Block.Table, colors: Markdown.InlineColors) {
             )
           }
         }
+      }
+    }
+  }
+}
+
+/**
+ * "What I read": the question lines the app took from the photo, shown above the answer so the
+ * student can see it answered the RIGHT question. The text reader can misread a letter; "Fix the
+ * words" puts the lines in the message box to correct and send as a typed question.
+ */
+@Composable
+private fun PageReadCard(line: ChatLine, chat: ChatController?) {
+  val read = line.tools.lastOrNull { it.name == PageRead.TOOL && it.ok == true }?.result?.trim()
+  if (read.isNullOrBlank()) return
+  Surface(
+    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+    shape = RoundedCornerShape(12.dp),
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 2.dp)) {
+      Text(
+        "What I read in your photo",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Spacer(Modifier.height(4.dp))
+      Text(read, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+      if (chat != null && line.done) {
+        androidx.compose.material3.TextButton(
+          onClick = { chat.sharedText = read },
+          modifier = Modifier.align(Alignment.End),
+        ) { Text("Fix the words") }
+      } else {
+        Spacer(Modifier.height(8.dp))
       }
     }
   }
