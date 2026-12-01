@@ -351,4 +351,42 @@ object PageRead {
   /** At most one question in [text], so one answer key can stand for it. */
   fun singleQuestion(text: String): Boolean =
     text.isNotBlank() && text.count { it == '?' || it == '？' } <= 1
+
+  /**
+   * The question's own numbers, put back where the answer dropped or added one digit before the same
+   * sign. Measured on the phone: the question read "পানির স্ফুটনাংক 100°C" and the answer repeated it
+   * twice as "10°C". Only a number with a degree or percent sign, only a one-digit slip, and only when
+   * the answer's number is nowhere in the question: a different value the answer works out is kept.
+   */
+  fun keepNumbers(answer: String, question: String): String {
+    val asked = SIGNED.findAll(question).map { asciiDigits(it.groupValues[1]) to sign(it.groupValues[2]) }.toList()
+    if (asked.isEmpty()) return answer
+    val inQuestion = asked.map { it.first }.toSet()
+    return SIGNED.replace(answer) { m ->
+      val n = asciiDigits(m.groupValues[1])
+      val s = sign(m.groupValues[2])
+      val meant = asked.filter { (q, qs) -> qs == s && n !in inQuestion && oneDigitOff(n, q) }.map { it.first }.distinct()
+      if (meant.size != 1) m.value
+      else {
+        val bengali = m.groupValues[1].any { it in '০'..'৯' }
+        val digits = if (bengali) meant[0].map { if (it in '0'..'9') '০' + (it - '0') else it }.joinToString("") else meant[0]
+        digits + m.value.substring(m.groupValues[1].length)
+      }
+    }
+  }
+
+  // The degree as printed ("100°C", "100° C") or as the model writes it in math ("$10^\circ\text{C}$").
+  private val SIGNED = Regex(
+    """(?<![\d০-৯.,])([0-9০-৯]+(?:[.,][0-9০-৯]+)?)(\s*(?:°\s*[CFK]?|\^\s*\{?\\circ\}?\s*(?:\\text\{[CFK]\}|\{?[CFK]\}?)?|\\?%))""",
+  )
+
+  /** Degrees or percent; the letter after a degree is left out, because the reader garbles it ("100° 0 C"). */
+  private fun sign(s: String) = if ('%' in s) "%" else "°"
+
+  /** [a] is [b] with one digit more or one digit fewer. */
+  private fun oneDigitOff(a: String, b: String): Boolean {
+    if (kotlin.math.abs(a.length - b.length) != 1) return false
+    val (short, long) = if (a.length < b.length) a to b else b to a
+    return long.indices.any { i -> long.removeRange(i, i + 1) == short }
+  }
 }

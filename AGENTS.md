@@ -145,6 +145,10 @@ isolated but doubles KV memory, so it is not used; `ResponseFormat.json` needs `
   Phone run of 1.0.28 + these (2026-12-01): 8 right / 7 partly / 3 wrong. Left: handwriting (essay,
   Tagore), the neutron count (answers 235), "10 °C" and NH₃ reversed on the full chem page, Golan (no key,
   web says Saudi Arabia), and option lines the reader garbles beyond matching ("(9) 8 () 4").
+  After that: Tesseract reads a two-column option grid column by column (the right column comes after
+  the last question), so `PageRows` rebuilds rows from line boxes; and `PageRead.keepNumbers` puts back a
+  question's "100°C" that the answer copied as "10°C". The neutron count is right since. Latest handoff:
+  `docs/HANDOFF-2026-12-01.md`.
 - **`LoadPlan`: one interrupted load is a suspect, two are a failure.** An `adb install` during the GPU
   load used to put the phone on the CPU for the whole version.
 - **A 574×280 test page proves nothing about vision.** The engine upscales it to 1104×528; use the

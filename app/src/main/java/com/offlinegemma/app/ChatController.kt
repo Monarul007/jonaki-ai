@@ -1974,6 +1974,18 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             } else line
           }
         }
+        // The question's "100°C" repeated as "10°C": its own numbers are put back.
+        if (!testCode) {
+          val asks = pageQuestion.ifBlank { topic ?: asked }
+          update(answerId) { line ->
+            val fixed = PageRead.keepNumbers(line.text, asks)
+            if (fixed != line.text) {
+              Log.i("ChatController", "question numbers restored in the answer")
+              AgentTrace.note("NUMBERS", "answer changed a number of the question by one digit; restored")
+              line.copy(text = fixed)
+            } else line
+          }
+        }
         // Several keyed questions on a photo: each numbered part of the answer is held to its own key.
         if (bindingKey == null && pageKeys.isNotEmpty() && !testCode) {
           update(answerId) { line ->

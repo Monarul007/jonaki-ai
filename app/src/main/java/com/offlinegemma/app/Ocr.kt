@@ -117,6 +117,8 @@ object Ocr {
           .getOrNull()?.takeIf { it.isNotBlank() } ?: plain
         bitmap.recycle()
         android.util.Log.i("Ocr", "Read ${text.length} chars from ${File(path).name}")
+        // The whole reading, for test runs: the chat keeps only the first 1500 characters of it.
+        if (BuildConfig.DEBUG) android.util.Log.d("Ocr", "page:\n$text")
         text.take(MAX_CHARS)
       }.getOrElse {
         android.util.Log.w("Ocr", "OCR failed", it)
@@ -190,17 +192,22 @@ object Ocr {
     android.util.Log.i("Ocr", "re-read: $swapped words replaced")
     // The same numbering as numberLines (blank lines are not counted), boxes in the file's pixels.
     val lines = out.toString().split("\n")
-    if (lines.size == lineBoxes.size) {
-      var n = 0
-      lastLineBoxes = lines.indices.filter { i -> lines[i].isNotBlank() }.associate { i ->
+    if (lines.size != lineBoxes.size) return numberLines(out.toString().trim())
+    // A two-column option grid comes back column by column; put each row back together (PageRows).
+    val rows = PageRows.rows(
+      lines.indices.filter { i -> lines[i].isNotBlank() }.map { i ->
         val b = lineBoxes[i]
-        ++n to android.graphics.Rect(
-          ((b.left - readMargin) / readScale).toInt(), ((b.top - readMargin) / readScale).toInt(),
-          ((b.right - readMargin) / readScale).toInt(), ((b.bottom - readMargin) / readScale).toInt(),
-        )
-      }
+        PageRows.Piece(lines[i], b.left, b.top, b.right, b.bottom)
+      },
+    )
+    // The same numbering as numberLines (blank lines are not counted), boxes in the file's pixels.
+    lastLineBoxes = rows.withIndex().associate { (i, b) ->
+      i + 1 to android.graphics.Rect(
+        ((b.left - readMargin) / readScale).toInt(), ((b.top - readMargin) / readScale).toInt(),
+        ((b.right - readMargin) / readScale).toInt(), ((b.bottom - readMargin) / readScale).toInt(),
+      )
     }
-    return numberLines(out.toString().trim())
+    return numberLines(rows.joinToString("\n") { it.text }.trim())
   }
 
   /**
