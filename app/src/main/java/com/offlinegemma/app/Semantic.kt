@@ -142,7 +142,7 @@ object Semantic {
    * the UI path. Indexing is the worker's job.
    */
   suspend fun load(context: Context): Boolean = lock.withLock {
-    if (ready) return true
+    if (ready && stillCurrent(context)) return true
     if (!isDownloaded(context)) return false
     withContext(Dispatchers.IO) {
       val passages = Knowledge.passages(context)
@@ -158,6 +158,18 @@ object Semantic {
         false
       }
     }
+  }
+
+  /**
+   * A ready index for an older pack is dropped, so the caller loads or builds the current one. It used
+   * to stay "ready" for good: a file the student added in Settings was never embedded, and meaning
+   * search silently missed it until the app was killed. Until the new index is in, search uses BM25.
+   */
+  private fun stillCurrent(context: Context): Boolean {
+    if (Knowledge.packStamp(context) == loadedStamp) return true
+    ready = false
+    Log.i(TAG, "study files changed since the index was built: re-indexing")
+    return false
   }
 
   /** True when the ready index still describes the pack currently on disk. */
@@ -176,7 +188,7 @@ object Semantic {
    * phone session is never blocked, and so progress survives the app being closed.
    */
   suspend fun index(context: Context): Boolean = lock.withLock {
-    if (ready) return true
+    if (ready && stillCurrent(context)) return true
     withContext(Dispatchers.IO) {
       if (!isDownloaded(context)) return@withContext false
       val passages = Knowledge.passages(context)

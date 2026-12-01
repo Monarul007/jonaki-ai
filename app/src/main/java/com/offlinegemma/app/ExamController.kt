@@ -264,9 +264,11 @@ class ExamController(
           refs += ExamExplain.Reference(if (bn) "প্রশ্নপত্রের ব্যাখ্যা" else "The paper's note", it.take(600))
         }
         val query = ExamExplain.searchQuery(q)
-        step("পাঠ্য ফাইলে খুঁজছে…", "Searching study files…")
-        val study = withContext(Dispatchers.IO) {
-          runCatching { Knowledge.search(app, query, 2) }.getOrDefault(emptyList())
+        val study = if (!app.prefs.studyFiles) emptyList() else {
+          step("পাঠ্য ফাইলে খুঁজছে…", "Searching study files…")
+          withContext(Dispatchers.IO) {
+            runCatching { Knowledge.search(app, query, 2) }.getOrDefault(emptyList())
+          }
         }
         study.forEach { p -> refs += ExamExplain.Reference(p.title.ifBlank { "Study file" }.take(80), p.text.take(400)) }
         if (app.prefs.webSearch && Tools.online(app)) {

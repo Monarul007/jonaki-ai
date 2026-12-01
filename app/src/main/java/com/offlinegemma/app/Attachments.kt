@@ -139,17 +139,32 @@ object Attachments {
   }
 
   private fun pdfText(context: Context, file: File): String {
+    run {
+      val text = pdfPages(context, file, 40).first
+      return if (text.replace(Regex("\\[page \\d+/\\d+]"), "").isBlank()) "(The PDF has no text layer - it is probably scanned pictures.)" else text
+    }
+  }
+
+  /**
+   * The text of up to [maxPages] pages, page by page, and the PDF's page count. The document is kept
+   * in temporary files rather than memory, so a large book does not run the phone out of memory.
+   * [onPage] reports progress (pages read, pages to read).
+   */
+  fun pdfPages(context: Context, file: File, maxPages: Int, onPage: (Int, Int) -> Unit = { _, _ -> }): Pair<String, Int> {
     PDFBoxResourceLoader.init(context.applicationContext)
-    PDDocument.load(file).use { doc ->
+    PDDocument.load(file, com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly()).use { doc ->
       val total = doc.numberOfPages
+      val last = minOf(total, maxPages)
       val stripper = PDFTextStripper()
-      val parts = (1..minOf(total, 40)).map { p ->
+      val out = StringBuilder()
+      for (p in 1..last) {
         stripper.startPage = p
         stripper.endPage = p
-        "[page $p/$total]\n" + stripper.getText(doc).trim()
+        val page = runCatching { stripper.getText(doc).trim() }.getOrDefault("")
+        out.append("[page $p/$total]\n").append(page).append("\n\n")
+        onPage(p, last)
       }
-      val text = parts.joinToString("\n").trim()
-      return if (text.replace(Regex("\\[page \\d+/\\d+]"), "").isBlank()) "(The PDF has no text layer - it is probably scanned pictures.)" else text
+      return out.toString().trim() to total
     }
   }
 

@@ -62,6 +62,15 @@ class Prefs(context: Context) {
     set(v) { _webSearch.value = v; sp.edit().putBoolean("web_search", v).apply() }
 
   /**
+   * The study pack on the phone (answer keys, textbooks): searched for every question when on. The
+   * student can turn it off for chat that has nothing to do with study, or to see the model on its own.
+   */
+  private val _studyFiles = bool("study_files", true)
+  var studyFiles: Boolean
+    get() = _studyFiles.value
+    set(v) { _studyFiles.value = v; sp.edit().putBoolean("study_files", v).apply() }
+
+  /**
    * The user's own Jina AI key (jina.ai). Turns on Jina search as the fallback after DuckDuckGo and
    * is used only when DuckDuckGo fails or finds nothing; it also lifts the page reader's rate limit. Kept only in the app's
    * private settings; never logged, never sent anywhere but Jina.

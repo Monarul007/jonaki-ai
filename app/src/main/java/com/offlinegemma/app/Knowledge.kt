@@ -88,7 +88,11 @@ object Knowledge {
     return md.digest().joinToString("") { "%02x".format(it) }
   }
 
-  fun isInstalled(context: Context) = file(context).isFile
+  /** True when there is anything to search: the study pack, the student's own files, or both. */
+  fun isInstalled(context: Context) = file(context).isFile || MyFiles.count(context) > 0
+
+  /** The study pack itself (not the student's own files). */
+  fun hasPack(context: Context) = file(context).isFile
 
   /** Every passage, for the semantic index. Empty when the pack is not installed. */
   fun passages(context: Context): List<Passage> = load(context)?.passages ?: emptyList()
@@ -99,8 +103,10 @@ object Knowledge {
    */
   fun packStamp(context: Context): Long? {
     val f = file(context)
-    if (!f.isFile) return null
-    return f.length() * 31 + f.lastModified()
+    val mine = MyFiles.stamp(context)
+    if (!f.isFile && mine == 0L) return null
+    val main = if (f.isFile) f.length() * 31 + f.lastModified() else 0L
+    return main * 1_000_003L + mine
   }
 
   /** How many passages and their total size, for Settings. */
@@ -114,15 +120,16 @@ object Knowledge {
   /** Loads the pack once per file version (a re-pushed pack is picked up on next load). */
   private fun load(context: Context): Pack? {
     val f = file(context)
-    if (!f.isFile) return null
-    val stamp = f.length() * 31 + f.lastModified()
+    val stamp = packStamp(context) ?: return null
     pack?.let { if (loadedFor == stamp) return it }
     synchronized(this) {
       pack?.let { if (loadedFor == stamp) return it }
       val started = System.currentTimeMillis()
-      val loaded = runCatching { parse(f) }.onFailure {
+      val main = if (f.isFile) runCatching { parse(f) }.onFailure {
         Log.w(TAG, "Could not read ${f.name}", it)
-      }.getOrNull() ?: return null
+      }.getOrNull() else null
+      val mine = MyFiles.passages(context)
+      val loaded = withOwn(main, mine) ?: return null
       pack = loaded
       loadedFor = stamp
       Log.i(TAG, "Loaded ${loaded.passages.size} passages in ${System.currentTimeMillis() - started} ms")
@@ -163,6 +170,30 @@ object Knowledge {
    */
   fun search(context: Context, query: String, limit: Int = 3): List<Passage> {
     val p = load(context) ?: return emptyList()
+    return searchIn(p, query, limit)
+  }
+
+  @Volatile private var own: Pack? = null
+  @Volatile private var ownFor: Long = -1
+
+  /**
+   * The same search over the student's own files only. In the whole pack their passages can lose to
+   * thousands of exam passages that share a common word, so a question about their own notes is also
+   * searched here on its own.
+   */
+  fun searchOwn(context: Context, query: String, limit: Int = 3): List<Passage> {
+    val stamp = MyFiles.stamp(context)
+    if (stamp == 0L) return emptyList()
+    val p = own?.takeIf { ownFor == stamp } ?: synchronized(this) {
+      own?.takeIf { ownFor == stamp } ?: (withOwn(null, MyFiles.passages(context)) ?: return emptyList()).also {
+        own = it
+        ownFor = stamp
+      }
+    }
+    return searchIn(p, query, limit)
+  }
+
+  private fun searchIn(p: Pack, query: String, limit: Int): List<Passage> {
     val terms = tokens(query).distinct()
     if (terms.isEmpty()) return emptyList()
 
@@ -233,6 +264,27 @@ object Knowledge {
   private val WORD = Regex("[0-9A-Za-z\u0980-\u09FF]+")
   private val BENGALI = Regex("[\u0980-\u09FF]")
   private val SUFFIXES = listOf("গুলো", "গুলি", "দের", "কে", "ের", "ে", "টি", "রা", "তে", "য়")
+
+  /**
+   * The study pack plus the student's own passages, indexed here with the same tokenizer the pack
+   * builder used, so one search covers both.
+   */
+  private fun withOwn(main: Pack?, own: List<Passage>): Pack? {
+    if (own.isEmpty()) return main
+    val passages = ArrayList<Passage>((main?.passages?.size ?: 0) + own.size)
+    main?.let { passages.addAll(it.passages) }
+    val postings = HashMap<String, MutableList<Pair<Int, Int>>>()
+    main?.postings?.forEach { (term, list) -> postings[term] = list.toMutableList() }
+    for (p in own) {
+      val doc = passages.size
+      passages.add(p)
+      tokens(p.title + " " + p.text).groupingBy { it }.eachCount().forEach { (term, tf) ->
+        postings.getOrPut(term) { ArrayList(4) }.add(doc to tf)
+      }
+    }
+    val avg = main?.avgLength ?: own.map { it.text.length }.average()
+    return Pack(passages, postings, avg)
+  }
 
   /** Same tokenizer as the pack builder, so the index and the query agree. */
   private fun tokens(text: String): List<String> {

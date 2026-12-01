@@ -42,6 +42,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Check
@@ -622,9 +623,11 @@ private fun Sources(sources: List<Source>) {
   ) {
     items(sources.size) { i ->
       val s = sources[i]
-      val host = runCatching { java.net.URI(s.url).host?.removePrefix("www.") }.getOrNull()
+      val study = s.url.startsWith(ChatController.STUDY_URL)
+      val host = if (study) null else runCatching { java.net.URI(s.url).host?.removePrefix("www.") }.getOrNull()
       AssistChip(
-        onClick = { runCatching { uri.openUri(s.url) } },
+        // A study passage has no page to open; its chip only says where the fact came from.
+        onClick = { if (!study) runCatching { uri.openUri(s.url) } },
         label = {
           Text(
             "${i + 1}  " + (host ?: s.title.ifBlank { s.url }),
@@ -634,7 +637,9 @@ private fun Sources(sources: List<Source>) {
             modifier = Modifier.widthIn(max = 180.dp),
           )
         },
-        leadingIcon = { Icon(Icons.Rounded.Language, null, Modifier.size(14.dp)) },
+        leadingIcon = {
+          Icon(if (study) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Language, null, Modifier.size(14.dp))
+        },
       )
     }
   }

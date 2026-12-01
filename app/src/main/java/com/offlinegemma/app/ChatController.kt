@@ -39,6 +39,18 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
   private var running by mutableStateOf<ChatRef?>(null)
   private val work: ChatRef get() = running ?: shown
 
+  /** What each chat may use to answer (web, study files, agent mode, thinking), chosen per chat. */
+  val chatTools = ChatToolStore(app, prefs)
+  /** The open chat's choices, for the "+" sheet. */
+  val tools: ChatTools get() = chatTools.get(shown.id)
+  fun setTools(t: ChatTools) {
+    val thinkChanged = t.think != tools.think
+    chatTools.set(shown.id, t)
+    if (thinkChanged) onThinkingChanged()
+  }
+  /** The choices of the chat being answered right now. */
+  private val turnTools: ChatTools get() = chatTools.get(work.id)
+
   /** The messages on screen. */
   val lines: List<ChatLine> get() = shown.lines
   val chatId: String get() = shown.id
@@ -114,6 +126,52 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
 
   /** Called when the embedder download finishes, so search upgrades without a restart. */
   fun buildSemanticIndex() = warmSemantic()
+
+  /** What the study-file import is doing right now ("Reading book.pdf: page 40 of 300"); null when idle. */
+  var studyImport by mutableStateOf<String?>(null); private set
+  /** The last import's outcome, shown under "Add your own files" until the next one. */
+  var studyImportNote by mutableStateOf<String?>(null)
+  /** Bumped when the student's own files change, so Settings re-reads the list. */
+  var myFilesVersion by mutableStateOf(0); private set
+
+  /**
+   * Adds the student's own files to the study files. Runs in the app's scope, not the screen's: a
+   * large book takes a while, and leaving Settings must not cancel it halfway.
+   */
+  fun addStudyFiles(uris: List<android.net.Uri>) {
+    if (uris.isEmpty() || studyImport != null) return
+    studyImportNote = null
+    studyImport = "Starting…"
+    scope.launch {
+      val results = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        uris.map { uri ->
+          MyFiles.add(app, uri) { step ->
+            scope.launch { studyImport = if (uris.size > 1) "${uris.indexOf(uri) + 1}/${uris.size} · $step" else step }
+          }
+        }
+      }
+      val ok = results.mapNotNull { it.getOrNull() }
+      val failed = results.mapNotNull { it.exceptionOrNull()?.message }
+      studyImportNote = buildString {
+        if (ok.isNotEmpty()) {
+          append("Added ${ok.size} file${if (ok.size == 1) "" else "s"} (${ok.sumOf { it.passages }} passages).")
+          ok.mapNotNull { f -> f.note.takeIf { it.isNotBlank() }?.let { "${f.name}: $it" } }.forEach { append(" ").append(it) }
+          append(" Indexing for meaning search starts now.")
+        }
+        if (failed.isNotEmpty()) { if (isNotEmpty()) append(" "); append(failed.joinToString(" ")) }
+      }
+      studyImport = null
+      myFilesVersion++
+      refreshKnowledge()
+    }
+  }
+
+  fun removeStudyFile(id: String) {
+    MyFiles.remove(app, id)
+    studyImportNote = null
+    myFilesVersion++
+    refreshKnowledge()
+  }
 
   /** After the pack is imported or removed in Settings. */
   fun refreshKnowledge() {
@@ -370,6 +428,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       return
     }
     store.delete(id)
+    chatTools.remove(id)
     if (id == chatId) newChat()
     refreshChats()
   }
@@ -377,6 +436,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
   fun deleteAllChats() {
     if (busy) return
     store.deleteAll()
+    chatTools.clear()
     newChat()
     refreshChats()
   }
@@ -391,7 +451,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       scope.launch { j?.join(); lastSave?.join(); deleteChats(live) }
       return
     }
-    live.forEach { store.delete(it) }
+    live.forEach { store.delete(it); chatTools.remove(it) }
     if (chatId in live) newChat()
     refreshChats()
   }
@@ -541,12 +601,12 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     val online = Tools.online(app)
     // A link the user typed, or words about recent events, always goes to the web tools —
     // even when agent mode is off (agent.py find_links / ROUTES "web").
-    val links = if (said.isNotBlank() && prefs.webSearch) Tools.findLinks(said) else emptyList()
+    val links = if (said.isNotBlank() && tools.web) Tools.findLinks(said) else emptyList()
     val wantsWeb = said.isNotBlank() && (links.isNotEmpty() || Tools.wantsWeb(said))
     // Offer the tools whenever agent mode, web search and internet are all on. The model decides
     // whether to search: a keyword gate here hid the tools from exactly the chemistry/physics
     // questions that need research, so the model could not choose to look anything up.
-    var agent = prefs.agent && prefs.webSearch && !codeProblem && online
+    var agent = tools.agent && tools.web && !codeProblem && online
     val offline = said.isNotBlank() && !online
     if (offline && wantsWeb) {
       notice("📴 You're offline — live information (weather, news, prices) isn't available.")
@@ -693,7 +753,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     val online = Tools.online(app)
     val bengali = prefs.answerBengali || hasBengali(asked)
     val ctx = com.offlinegemma.app.harness.TurnContext(
-      question = asked, bengali = bengali, online = online, webAllowed = prefs.webSearch,
+      question = asked, bengali = bengali, online = online, webAllowed = turnTools.web,
       pageText = ocrText, documents = harnessDocs.remove(modelText).orEmpty(),
       // Only offered when the app did not read the photo already (i.e. this phone can see).
       pageTextOnDemand = if (imagePaths.isNotEmpty() && ocrText.isBlank()) {
@@ -746,13 +806,38 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     }
     val system = com.offlinegemma.app.harness.PromptBuilder.build(
       if (voice) com.offlinegemma.app.harness.PromptBuilder.Mode.VOICE else com.offlinegemma.app.harness.PromptBuilder.Mode.CHAT,
-      bengali, online, prefs.webSearch, gemma.canSee, com.offlinegemma.app.harness.Memory.facts(app),
+      bengali, online, turnTools.web, gemma.canSee, com.offlinegemma.app.harness.Memory.facts(app),
       pageText = ocrText.isNotBlank(),
       hasPhoto = images.isNotEmpty(),
       digest = digest,
+      studyAllowed = turnTools.study,
+      ownFiles = if (turnTools.study) MyFiles.list(app).map { it.name } else emptyList(),
     )
+    // The student's own files are looked up by the app, not left to the model. Measured on the phone:
+    // asked about a person in the resume the student had just added, E2B answered "I do not have
+    // information" without calling study_search, even when the prompt named the file. Only the
+    // student's own files are searched here, with the same word rules as study_search (a passage
+    // must share at least two of the question's words), so a greeting brings nothing in.
+    val ownHits = if (turnTools.study && images.isEmpty()) {
+      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching { Knowledge.searchOwn(app, asked.take(400), 3) }.getOrDefault(emptyList())
+      }
+    } else emptyList()
+    val ownBlock = if (ownHits.isEmpty()) "" else buildString {
+      append("[Passages from the student's own study files that may answer this. Use one only if it ")
+      append("states what was asked, and cite it by its number like [1]; otherwise ignore them.]\n")
+      ownHits.forEach { h ->
+        val n = ctx.sources.number(Source("${h.title} (${h.source})", STUDY_URL + h.source + "/" + h.text.hashCode()))
+        append("\n[$n] ${h.title}:\n").append(h.text.take(KNOWLEDGE_CHARS)).append("\n")
+      }
+    }
+    if (ownHits.isNotEmpty()) {
+      update(answerId, target) { it.copy(tools = it.tools + ToolUse("knowledge", MyFiles.SOURCE, true, ownHits.first().text.take(400))) }
+      AgentTrace.note("RETRIEVE", "${ownHits.size} passage(s) from the student's own files for '${asked.take(80)}'")
+    }
     val userText = buildString {
       append(modelText)
+      if (ownBlock.isNotBlank()) append("\n\n").append(ownBlock)
       if (ocrText.isNotBlank()) {
         append("\n\n[Text read from the attached photo. Use read_page for exact [Line N] lines.]\n")
         append(ocrText.take(1500))
@@ -807,7 +892,14 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     val outcome = gemma.withEngine { engine ->
       val loop = com.offlinegemma.app.harness.AgentLoop(
         com.offlinegemma.app.harness.LiteRtModel(engine, window),
-        com.offlinegemma.app.harness.ToolRegistry(com.offlinegemma.app.harness.CoreTools.all(app)),
+        // Only the tools the student switched on are offered; a tool the model cannot see it cannot call.
+        com.offlinegemma.app.harness.ToolRegistry(com.offlinegemma.app.harness.CoreTools.all(app).filter { t ->
+          when (t.name) {
+            "study_search" -> turnTools.study
+            "web_search", "web_fetch" -> turnTools.web
+            else -> true
+          }
+        }),
         com.offlinegemma.app.harness.DefaultHooks.all(),
       )
       harnessLoop = loop
@@ -1014,7 +1106,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
           Log.i("ChatController", "page keys: ${focusKeys.size}/${pageQuestions.size} asked, ${pageKeys.size} on the page " + pageKeys.joinToString { "'${it.second.answer}'" })
           AgentTrace.note("ADJUDICATE", "answer keys for ${focusKeys.size} of ${pageQuestions.size} asked photo question(s), ${pageKeys.size} on the page")
         }
-        val research = if (ocrText.isNotBlank() && !photoCalc && prefs.webSearch && Tools.online(app) &&
+        val research = if (ocrText.isNotBlank() && !photoCalc && turnTools.web && Tools.online(app) &&
           focusKeys.size < pageQuestions.size.coerceAtLeast(1)) {
           researchPage(answerId, ocrText, modelText, topic ?: asked, found, focusKeys.map { it.first }.toSet())
         } else ""
@@ -1032,6 +1124,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // Asking the same thing out loud used to skip the study files entirely, which read as the app
         // ignoring what you had fed it.
         var knowledge = ""
+        // One numbering for the whole turn: study passages first, then the web pages. The study
+        // passages used to carry no number while the web pages did, so an answer taken from the
+        // student's own file was cited as [1] - a web page it never came from.
+        val numbered = mutableListOf<Source>()
         var bindingKey: Adjudicator.Key? = null
         // What an answer key must answer. For a photo only ONE question read from the page can be
         // bound: a key that matches one of three asked questions would cap and overwrite the answer
@@ -1056,7 +1152,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
           !voice -> modelText      // typed with no words of its own (attachment only), as before
           else -> ""
         }
-        if (searchFor.isNotBlank()) {
+        if (searchFor.isNotBlank() && turnTools.study) {
           val q = searchFor.take(400)
           // A sum must not be handed chemistry prose: the passage has to carry a number to be
           // relevant to arithmetic at all.
@@ -1115,9 +1211,9 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
               append("Use a passage ONLY if it actually states what was asked. If the passages do ")
               append("not contain the answer, ignore them completely and answer from your own ")
               append("knowledge instead. Only when you take a fact from a passage may you say it ")
-              append("comes from my study files; if you did not, never mention my study files at ")
-              append("all. Never credit a website or book that is not in the list, and do not ")
-              append("invent a source.]\n")
+              append("comes from my study files, and cite that passage by its number, like [1]; if you ")
+              append("did not, never mention my study files at all. Never credit a website or book that ")
+              append("is not in the list, and do not invent a source.]\n")
               // These are exam questions and answer keys — a passage that states the answer is
               // authoritative for it. Measured failure without this: the pack said "প্রথম কোন জেলা
               // শত্রুমুক্ত হয়? উত্তর: যশোর" and was listed first, the web pages (3x more text, also
@@ -1130,7 +1226,8 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
                 append("— if a source disagrees, the study-file answer wins.\n")
               }
               hits.forEach { h ->
-                append("\n<${h.source} · ${h.title}>\n")
+                numbered.add(Source("${h.title.ifBlank { h.source }} (${h.source})", STUDY_URL + h.source + "/" + h.text.hashCode()))
+                append("\n[${numbered.size}] <${h.source} · ${h.title}>\n")
                 append(h.text.take(KNOWLEDGE_CHARS))
                 append("\n")
               }
@@ -1139,10 +1236,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
               val where = hits.map { h -> h.source }.distinct().joinToString(", ")
               it.copy(tools = it.tools + ToolUse("knowledge", where, true, hits.first().text.take(400)))
             }
-            Log.i("ChatController", "knowledge: ${hits.size} passages (${if (semantic != null) "semantic" else "bm25"}) for '${q.take(80)}'")
+            Log.i("ChatController", "knowledge: ${hits.size} passages (${if (!semantic.isNullOrEmpty()) "semantic" else "bm25"}) for '${q.take(80)}'")
             AgentTrace.note(
               "RETRIEVE",
-              "${hits.size} study passage(s) via ${if (semantic != null) "semantic" else "bm25"} for '$q'",
+              "${hits.size} study passage(s) via ${if (!semantic.isNullOrEmpty()) "semantic" else "bm25"} for '$q'",
             )
             hits.take(3).forEachIndexed { i, h ->
               AgentTrace.note("  hit ${i + 1}", "${h.source}: ${h.text.replace("\n", " ⏎ ").take(220)}")
@@ -1153,6 +1250,8 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // evidence for it. Drop them: a ratio worked out from the question needs no prose, and
         // unrelated material only gives the model something to copy from.
         var pureSum = false
+        /** The planner judged the message to be talk: no lookups, and no tools offered for the answer. */
+        var planChat = false
 
         // A typed question is looked up first, like a search engine's AI mode: the model says what
         // to search for (or that no search would help), the app reads the best few pages at once,
@@ -1160,7 +1259,6 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // One short planning step also says whether the answer needs a calculation: a small model
         // gets sums wrong while sounding sure (17% of 2350 came out as 409.5), so the phone works
         // the number out exactly and the answer uses it. Offline too: the calculator needs no internet.
-        val numbered = mutableListOf<Source>()
         var calcNote = ""
         // A photo's sums and conversions are worked out by the phone too: the binary on a screenshot
         // was copied exactly, then converted in the model's head to the wrong letters ("Fgtkufua"
@@ -1175,7 +1273,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // The sum the planner asked the phone to compute, if any. When this is set the number is
         // already exact, so a reasoning pass over it would only cost time.
         var planForCalc: String? = null
-        val canSearch = !offline && prefs.webSearch && Tools.online(app)
+        val canSearch = !offline && turnTools.web && Tools.online(app)
         // A spoken turn's words are now the message itself, so it is planned exactly like a typed
         // one. The gate used to be `attachments.isEmpty()`, which no voice turn could ever satisfy
         // (it always carries its clip), so a spoken question was never planned, never searched, and
@@ -1251,6 +1349,23 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
           val plan = planAnswer(topic, canSearch, spoken = voice)
           choices = plan.choices
           planForCalc = plan.calc
+          // Talk, not a question: nothing was looked up for it. The study search ran before the plan
+          // (a "hi" matched the HI in a chemistry passage) and the early search may have read pages;
+          // both are dropped from the prompt, the screen and the sources, so the answer is just a reply.
+          if (plan.chat) {
+            // Wait for the cancelled search to unwind first, or a step it was in could still add a chip.
+            earlySearch?.let { it.cancel(); runCatching { it.join() } }
+            knowledge = ""
+            bindingKey = null
+            found.clear()
+            numbered.clear()
+            update(answerId) { line ->
+              line.copy(tools = line.tools.filterNot { t -> t.name in setOf("knowledge", "web_search", "web_fetch") })
+            }
+            status = null
+            AgentTrace.note("PLAN", "chat: no study files, no web")
+            planChat = true
+          }
           // Record the decision itself: it is the step a reader most wants to see ("why did it
           // search that?"). Ordered before the tool calls it caused.
           val decided = buildList {
@@ -1279,6 +1394,8 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             pureSum = true
             if (knowledge.isNotBlank()) {
               knowledge = ""
+              // Their numbers go too, unless web pages were already numbered after them.
+              if (numbered.all { it.url.startsWith(STUDY_URL) }) numbered.clear()
               update(answerId) { line ->
                 line.copy(tools = line.tools.filterNot { t -> t.name == "knowledge" })
               }
@@ -1343,7 +1460,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // answer. It is kept for word problems, where the model has to build the set-up itself and
         // that set-up is what a small model gets wrong.
         // No hidden thinking when the calculator already did the arithmetic: that is what thinking was for.
-        var thinkNow = numericQ && prefs.thinking && !voice && planForCalc == null && calcNote.isBlank()
+        var thinkNow = numericQ && turnTools.think && !voice && planForCalc == null && calcNote.isBlank()
         // A study passage that IS the answer settles the question: do not also hand the model a pile of
         // web text that may disagree. Measured: the pack said "উত্তর: যশোর" and was listed first, the
         // web block was 3x longer, and the answer came back "ঝিনাইদহ… [4]". Instructions about which
@@ -1401,7 +1518,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // With sources already in hand, the tool-calling instructions only cost room and time.
         // A study answer key that already settles the question also keeps the tools off: dropping the
         // web text above re-enabled them, so a settled question could go searching again.
-        val agent = agentAllowed && webBlock.isBlank() && bindingKey == null
+        val agent = agentAllowed && webBlock.isBlank() && bindingKey == null && !planChat
         // Recorded because "why did it not use the tool?" is answered here: sources arrive pre-fetched
         // from the planner, and then agent mode is switched OFF — the model is handed the evidence and
         // told to answer, so it never decides anything itself.
@@ -1737,7 +1854,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
               "which source to open and what it does show."
             continue
           }
-          if (!refused && researchRounds == 0 && !reviewed && !offline && prefs.webSearch && webBlock.isBlank() &&
+          if (!refused && researchRounds == 0 && !reviewed && !offline && turnTools.web && webBlock.isBlank() &&
             out.isNotBlank() && Tools.isUnsure(out)
           ) {
             refused = true
@@ -1746,7 +1863,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             update(answerId) { it.copy(text = "") }
             onAnswerStart?.invoke(answerId, voice) // restart the speech without the refusal
             var results = ""
-            if (!offline && prefs.webSearch) {
+            if (!offline && turnTools.web) {
               sourceSearchTried = true
               results = runTool(
                 answerId,
@@ -1785,7 +1902,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             found,
             needsWeb = links.isNotEmpty(),
             offline = offline,
-            webSearchOn = prefs.webSearch && !sourceSearchTried,
+            webSearchOn = turnTools.web && !sourceSearchTried,
           )
           // A meta-answer ("please specify…") must not become the final answer.
           //
@@ -1831,7 +1948,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
                   if (blankRetried) break // one retry for an empty answer, then the fallback below
                   blankRetried = true
                   prompt = "Answer the question now. Do not return an empty answer."
-                } else if (!offline && prefs.webSearch && found.isEmpty() && !sourceSearchTried) {
+                } else if (!offline && turnTools.web && found.isEmpty() && !sourceSearchTried) {
                   sourceSearchTried = true
                   val results = runTool(
                     answerId,
@@ -1849,7 +1966,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
                 }
               }
               AnswerProblem.NO_SOURCES -> {
-                val results = if (!offline && prefs.webSearch && !sourceSearchTried) {
+                val results = if (!offline && turnTools.web && !sourceSearchTried) {
                   sourceSearchTried = true
                   runTool(
                     answerId,
@@ -2359,7 +2476,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
    * The study pack's answer key for one question read from a photo, or null. Keyword search on the
    * question's own words (options included: they are the exam's fingerprint), then [Adjudicator.matches].
    */
-  private fun keyFor(question: String): Adjudicator.Key? = runCatching {
+  private fun keyFor(question: String): Adjudicator.Key? = if (!turnTools.study) null else runCatching {
     Knowledge.search(app, PageRead.searchQuery(question).take(300), KEY_PASSAGES)
       .asSequence()
       .mapNotNull { Adjudicator.answerKey(it) }
@@ -2451,7 +2568,8 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
    * to [MAX_WEB_PAGES] result pages at the same time, and returns them numbered [1], [2], … for the
    * answer to cite. [numbered] gets the same sources in the same order. "" = nothing to add.
    */
-  private class AnswerPlan(val query: String?, val calc: String?, val choices: Boolean)
+  /** [chat]: the model judged the message to be talk, not a request for knowledge — nothing to look up. */
+  private class AnswerPlan(val query: String?, val calc: String?, val choices: Boolean, val chat: Boolean = false)
 
   /**
    * One short model step before a typed question is answered: what to search for (or NONE, e.g. for
@@ -2468,7 +2586,13 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     val ask = buildString {
       if (recent.isNotBlank()) append("Our conversation so far:\n$recent\n\n")
       append("Today is ${today()}. My new message: ${question.take(400)}\n\n")
-      append("Plan your answer. Reply with exactly three lines.\n")
+      append("Plan your answer. Reply with exactly the labelled lines below.\n")
+      // Asked as its own yes/no line first: given only the SEARCH slot, E2B wrote a query for "hi"
+      // ("current date and time") and for "How are you?" ("How are you today?"), so a plain greeting
+      // read the study files and three web pages. Sorting the message is easier for a small model
+      // than leaving a slot empty, and the app skips every lookup when the answer is CHAT.
+      append("TYPE: CHAT if my message is only a greeting, thanks, small talk, or about you or our ")
+      append("conversation, with nothing to find out; otherwise TASK.\n")
       if (canSearch) {
         append("SEARCH: one web search query (3 to 10 words) that would find the facts needed, in the language ")
         append("that will find the best pages; or NONE. A search helps for facts, people, places, events, dates, ")
@@ -2490,9 +2614,9 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         append("sign, not the result. For a word problem that has to be set up first (unknown ages, shares, ")
         append("work and time, equations), and for everything else, NONE.\n")
         append("CHOICES: YES if my message gives answer options to choose from (such as (a)…(d) or (ক)…(ঘ)), else NO.\n")
-        append("Example of the format:\nSEARCH: NONE\nCALC: (3.5 * 12) / 4\nCHOICES: NO")
+        append("Example of the format:\nTYPE: TASK\nSEARCH: NONE\nCALC: (3.5 * 12) / 4\nCHOICES: NO")
       } else {
-        append("Example of the format:\nSEARCH: NONE")
+        append("Example of the format:\nTYPE: TASK\nSEARCH: NONE")
       }
     }
     val startedAt = System.currentTimeMillis()
@@ -2507,17 +2631,19 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       .firstOrNull { it.startsWith("$name:", ignoreCase = true) }
       ?.substringAfter(':')?.trim()?.trim('"', '`', '\'')?.trim()
       ?.takeIf { it.isNotBlank() && !it.trimEnd('.', '!').equals("NONE", ignoreCase = true) }
+    val chat = field("TYPE")?.startsWith("CHAT", ignoreCase = true) == true
     val plan = AnswerPlan(
-      field("SEARCH")?.take(150)?.takeIf { canSearch },
-      field("CALC")?.trimEnd(';')?.take(300),
-      field("CHOICES")?.startsWith("Y", ignoreCase = true) == true,
+      field("SEARCH")?.take(150)?.takeIf { canSearch && !chat },
+      field("CALC")?.trimEnd(';')?.take(300)?.takeIf { !chat },
+      !chat && field("CHOICES")?.startsWith("Y", ignoreCase = true) == true,
+      chat,
     )
     // The side job closed the engine's conversation; reopen it without the turn being answered now.
     gemma.startChat(history(before), numeric = plan.calc != null)
-    Log.i("ChatController", "plan: search='${plan.query}' calc='${plan.calc}' choices=${plan.choices} (${tookMs} ms)")
+    Log.i("ChatController", "plan: chat=${plan.chat} search='${plan.query}' calc='${plan.calc}' choices=${plan.choices} (${tookMs} ms)")
     AgentTrace.note(
       "PLAN",
-      "web='${plan.query}' calc='${plan.calc}' choices=${plan.choices} (${tookMs} ms)",
+      "chat=${plan.chat} web='${plan.query}' calc='${plan.calc}' choices=${plan.choices} (${tookMs} ms)",
     )
     return plan
   }
@@ -3002,7 +3128,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
 
   fun checkFacts(answerId: Long) {
     if (!canSend()) return
-    if (!prefs.webSearch) {
+    if (!turnTools.web) {
       notice("✅ Check facts uses web search, which is off. Turn it on in Settings.")
       return
     }
@@ -3068,6 +3194,8 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
   }
 
   companion object {
+    /** A study passage's source "address": not a web page, so it is shown but never opened. */
+    const val STUDY_URL = "study:"
     const val CHARS_PER_TOKEN = 4
 
     /**

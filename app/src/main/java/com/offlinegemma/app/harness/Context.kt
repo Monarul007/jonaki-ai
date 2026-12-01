@@ -27,10 +27,23 @@ object PromptBuilder {
     hasPhoto: Boolean = false,
     /** A digest of earlier turns that no longer fit in the window; "" when nothing was cut. */
     digest: String = "",
+    /** False when the student switched the study files off: the study_search tool is not offered. */
+    studyAllowed: Boolean = true,
+    /** Names of the files the student added to the study files themselves. */
+    ownFiles: List<String> = emptyList(),
   ): String = buildString {
     append(GemmaEngine.SYSTEM).append("\n\n")
     append("How you work: you can call tools, and you decide when. ")
-    append("Use study_search first for exam, textbook and Bangladesh questions. ")
+    if (studyAllowed) {
+      append("Use study_search first for any question that asks for a fact: exam, textbook and Bangladesh questions, ")
+      append("and anything the student's own files may cover. ")
+      // Without the names the model had no idea the student's files existed: asked about a person in
+      // the résumé the student had added, it answered "I do not have information" without searching.
+      if (ownFiles.isNotEmpty()) {
+        append("The study files include the student's own files: ${ownFiles.take(12).joinToString(", ")}. ")
+        append("A question about anything in them must be searched with study_search before you answer. ")
+      }
+    }
     append(if (online && webAllowed) "Use web_search for current facts (people in office, news, prices, results) and cite results like [1]. " +
              // Seen on the emulator: a who-designed-it question answered from memory, wrongly, with an
              // invented [1]. A small model's recall of names and dates is the weak spot; checking costs seconds.
@@ -55,7 +68,7 @@ object PromptBuilder {
       // model invented the other eight.
       "A study passage that quotes only a line or two is not the full text" +
       (if (online && webAllowed) "; use web_search for it. " else ". "))
-    append("If study_search does not have what was asked" + (if (online && webAllowed) ", use web_search before saying you cannot. " else ", say so. "))
+    if (studyAllowed) append("If study_search does not have what was asked" + (if (online && webAllowed) ", use web_search before saying you cannot. " else ", say so. "))
     append("After tool results, answer the question directly. Never write a list of sources or URLs; cite [n] only.\n\n")
     append("Today is ${today()}. ")
     if (canSee) append("You can see attached pictures. ")

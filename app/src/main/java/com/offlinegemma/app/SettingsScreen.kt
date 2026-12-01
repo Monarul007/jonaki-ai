@@ -17,6 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -167,6 +170,13 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onAbout: () -> Unit, onModelDel
       importNote = if (ok) "Study files added." else "That file could not be read as a knowledge pack."
     }
   }
+  // The student's own files, added here and searched with the study pack. The import itself runs in
+  // ChatController, so it carries on if this screen is closed.
+  val myFiles = remember(chat.myFilesVersion) { MyFiles.list(context) }
+  var removeMine by remember { mutableStateOf<MyFiles.Info?>(null) }
+  val pickMine = androidx.activity.compose.rememberLauncherForActivityResult(
+    androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+  ) { uris -> chat.addStudyFiles(uris) }
   val chatBytes = remember(chat.chats.size) { app.store.bytesUsed() }
   val ram = remember { ModelInfo.totalRamBytes(context) }
 
@@ -222,6 +232,12 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onAbout: () -> Unit, onModelDel
       }
 
       Section("Answers")
+      InfoRow(Icons.Rounded.Build, "Defaults for new chats", "Each chat can change these for itself from the + button beside the message box.")
+      SwitchRow(
+        Icons.AutoMirrored.Rounded.MenuBook, "Study files",
+        "Search the study material on this phone for every question.",
+        prefs.studyFiles,
+      ) { prefs.studyFiles = it }
       SwitchRow(Icons.Rounded.Build, "Tools (agent mode)", "Jonaki AI may search the web and test code to give better answers.", prefs.agent) { prefs.agent = it }
       SwitchRow(
         Icons.Rounded.Language, "Web search",
@@ -309,7 +325,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onAbout: () -> Unit, onModelDel
       Section("Storage")
       InfoRow(Icons.Rounded.SdStorage, "Model file", formatBytes(app.gemma.modelFile.length()))
       InfoRow(Icons.Rounded.SdStorage, "Saved chats", "${chat.chats.size} chats · ${formatBytes(chatBytes)}")
-      if (Knowledge.isInstalled(context)) {
+      if (Knowledge.hasPack(context)) {
         val stats = remember(confirmKnowledge) { Knowledge.stats(context) }
         ActionRow(
           Icons.Rounded.MenuBook,
@@ -338,6 +354,24 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onAbout: () -> Unit, onModelDel
       ActionRow(Icons.Rounded.DeleteForever, "Delete all chats", enabled = chat.chats.isNotEmpty() && !chat.busy) { confirmChats = true }
       ActionRow(Icons.Rounded.DeleteForever, "Delete ${prefs.model.label}", "Frees ${formatBytes(prefs.model.SIZE_BYTES)}. Other installed models stay.", enabled = !chat.busy) { confirmModel = true }
 
+      Section("My study files")
+      ActionRow(
+        Icons.Rounded.Add,
+        chat.studyImport?.let { "Adding your files…" } ?: "Add your own files",
+        chat.studyImport ?: chat.studyImportNote ?: ("Notes, books or papers (PDF, Word, PowerPoint, Excel, text), up to " +
+          "${MyFiles.MAX_PAGES} pages or ${formatBytes(MyFiles.MAX_FILE_BYTES)} each. Jonaki AI searches them with the study files when you ask a question."),
+        enabled = chat.studyImport == null,
+      ) { pickMine.launch(Attachments.DOC_MIME_TYPES) }
+      myFiles.forEach { f ->
+        ActionRow(
+          Icons.Rounded.Description,
+          f.name,
+          "${f.passages} passage${if (f.passages == 1) "" else "s"} · " +
+            (if (f.chars < 1024) "${f.chars} characters" else "${formatBytes(f.chars.toLong())} of text") + " · tap to remove",
+          enabled = !chat.busy && chat.studyImport == null,
+        ) { removeMine = f }
+      }
+
       Section("About")
       ActionRow(Icons.Rounded.AutoAwesome, "About and licences", "Version ${BuildConfig.VERSION_NAME}", onClick = onAbout)
     }
@@ -350,6 +384,20 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onAbout: () -> Unit, onModelDel
       text = { Text("All ${chat.chats.size} saved chats and their pictures will be removed. This can't be undone.") },
       confirmButton = { TextButton(onClick = { chat.deleteAllChats(); confirmChats = false }) { Text("Delete all") } },
       dismissButton = { TextButton(onClick = { confirmChats = false }) { Text("Keep") } },
+    )
+  }
+  removeMine?.let { f ->
+    AlertDialog(
+      onDismissRequest = { removeMine = null },
+      title = { Text("Remove ${f.name}?") },
+      text = { Text("Jonaki AI will stop using this file. The file on your phone is not touched.") },
+      confirmButton = {
+        TextButton(onClick = {
+          chat.removeStudyFile(f.id)
+          removeMine = null
+        }) { Text("Remove") }
+      },
+      dismissButton = { TextButton(onClick = { removeMine = null }) { Text("Keep") } },
     )
   }
   if (confirmKnowledge) {

@@ -67,6 +67,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 
 /** The bottom of the chat: attachment previews, the message box, attach, talk and send buttons. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,7 +106,7 @@ fun Composer(
 
   if (sheetOpen) {
     ModalBottomSheet(onDismissRequest = { onSheet(false) }) {
-      Column(Modifier.padding(bottom = 24.dp)) {
+      Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 24.dp)) {
         Text("Add to your message", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
         SheetItem(Icons.Rounded.PhotoCamera, "Camera", "Take a photo") {
           onSheet(false)
@@ -143,8 +150,9 @@ fun Composer(
           if (chat.importing) item { Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp)) } }
         }
       }
+      ToolChips(chat)
       Row(
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 2.dp, bottom = 10.dp),
         verticalAlignment = Alignment.Bottom,
       ) {
         IconButton(onClick = { onSheet(true) }, modifier = Modifier.size(56.dp), enabled = !chat.busyHere) {
@@ -232,6 +240,51 @@ private fun SheetItem(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
       .alpha(if (enabled) 1f else 0.45f),
     tonalElevation = 0.dp,
   )
+}
+
+/**
+ * What this chat may use, as chips above the message box. Any mix can be on; the choice stays with
+ * this chat only, and a new chat starts from the defaults in Settings.
+ */
+@Composable
+private fun ToolChips(chat: ChatController) {
+  val t = chat.tools
+  val chips = listOf(
+    Triple(Icons.Rounded.Language, "Web", t.web) to { on: Boolean -> chat.setTools(t.copy(web = on)) },
+    Triple(Icons.AutoMirrored.Rounded.MenuBook, "Study files", t.study) to { on: Boolean -> chat.setTools(t.copy(study = on)) },
+    Triple(Icons.Rounded.Build, "Agent", t.agent) to { on: Boolean -> chat.setTools(t.copy(agent = on)) },
+    Triple(Icons.Rounded.Psychology, "Think", t.think) to { on: Boolean -> chat.setTools(t.copy(think = on)) },
+  )
+  LazyRow(
+    Modifier.fillMaxWidth().padding(top = 6.dp),
+    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    items(chips.size) { i ->
+      val (info, set) = chips[i]
+      val (icon, label, on) = info
+      androidx.compose.material3.FilterChip(
+        selected = on,
+        onClick = { set(!on) },
+        enabled = !chat.busyHere,
+        label = { Text(label) },
+        leadingIcon = { Icon(icon, null, Modifier.size(16.dp)) },
+        // On must read as on at a glance: filled with the accent colour, off stays an outline.
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+          selectedContainerColor = MaterialTheme.colorScheme.primary,
+          selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+          selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+          containerColor = Color.Transparent,
+        ),
+        border = androidx.compose.material3.FilterChipDefaults.filterChipBorder(
+          enabled = !chat.busyHere, selected = on,
+          borderColor = MaterialTheme.colorScheme.outlineVariant,
+          selectedBorderColor = Color.Transparent,
+        ),
+        modifier = Modifier.semantics { contentDescription = "$label ${if (on) "on" else "off"}" },
+      )
+    }
+  }
 }
 
 private fun clipboardImage(context: Context): Uri? = runCatching {

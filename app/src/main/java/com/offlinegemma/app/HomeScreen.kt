@@ -154,7 +154,7 @@ fun HomeScreen(
         )
       }
 
-      if (!loading && chat.knowledgeReady) {
+      if (!loading && chat.knowledgeReady && chat.tools.study) {
         Spacer(Modifier.height(14.dp))
         Row(
           Modifier.fillMaxWidth().heightIn(min = 28.dp).padding(horizontal = 6.dp),

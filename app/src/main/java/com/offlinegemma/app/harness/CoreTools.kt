@@ -2,6 +2,7 @@ package com.offlinegemma.app.harness
 
 import android.content.Context
 import com.offlinegemma.app.Adjudicator
+import com.offlinegemma.app.ChatController
 import com.offlinegemma.app.JsRunner
 import com.offlinegemma.app.Knowledge
 import com.offlinegemma.app.Semantic
@@ -23,7 +24,8 @@ class StudySearchTool(private val app: Context) : JonakiTool {
   override val spec = ToolSpec(
     "study_search",
     "Search the student's offline study files: Bangladeshi exam questions with answer keys (BCS, NTRCA), " +
-      "textbook passages. Use it first for exam, textbook and Bangladesh questions. Works offline.",
+      "textbook passages, and the notes and documents the student added. Use it first for any question asking " +
+      "for a fact. Results are numbered; cite them in the answer like [1]. Works offline.",
     listOf(p("query", "What to look for, in the question's own language")),
   )
 
@@ -33,10 +35,15 @@ class StudySearchTool(private val app: Context) : JonakiTool {
     val hits = semantic?.takeIf { it.isNotEmpty() } ?: runCatching { Knowledge.search(app, q, 3) }.getOrDefault(emptyList())
     if (hits.isEmpty()) return ToolResult("No passage in the study files matches. Try other words, or another tool.", ok = false, chip = "nothing found")
     hits.forEach { Adjudicator.answerKey(it)?.let { k -> ctx.answerKeys += k.answer } }
-    val body = hits.mapIndexed { i, h -> "(S${i + 1}) ${h.title}: ${h.text.take(700)}" }.joinToString("\n\n")
+    // Numbered in the turn's one SourceBook, like web results: unnumbered study passages left the
+    // model citing a web page's [1] for a fact it took from the student's own file.
+    val body = hits.joinToString("\n\n") { h ->
+      val n = ctx.sources.number(Source("${h.title.ifBlank { h.source }} (${h.source})", ChatController.STUDY_URL + h.source + "/" + h.text.hashCode()))
+      "[$n] ${h.title}: ${h.text.take(700)}"
+    }
     return ToolResult(
       "Study file passages (an 'উত্তর:' line is the official answer key; use a passage only if it states what was asked; " +
-        "do not cite these with [n]):\n$body",
+        "cite the one you use like [1]):\n$body",
       ok = true, chip = "${hits.size} passage(s)",
     )
   }
