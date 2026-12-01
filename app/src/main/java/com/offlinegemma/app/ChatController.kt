@@ -996,8 +996,27 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // "What does the binary code mean?" names code but is number work: the phone computes it, and
         // the coding path (answer with a JavaScript block, then run it) switched off the result checks.
         if (photoCalc) testCode = false
-        val research = if (ocrText.isNotBlank() && !photoCalc && prefs.webSearch && Tools.online(app)) {
-          researchPage(answerId, ocrText, modelText, topic ?: asked, found)
+        // Each question on a photo is looked up in the study pack's answer keys on its own. One search
+        // for the whole page found a key for at most one of them, and a page of several questions
+        // bound none: "honorary" was answered "official" and 1956 missed with both keys in the pack.
+        val pageQuestions = if (ocrText.isNotBlank() && !photoCalc) PageRead.questions(pageNumbers) else emptyList()
+        // The asked questions' keys go in the prompt. Every other numbered question on the page is
+        // looked up too, for checking only: asked "answer all the questions", the focus step picked
+        // question 1, the answer covered all five, and "honorary" went out as "official" unchecked.
+        val focusKeys = pageQuestions.mapNotNull { q -> keyFor(q)?.let { q to it } }
+        val pageKeys = if (ocrText.isNotBlank() && !photoCalc) {
+          val askedNumbers = pageQuestions.mapNotNull { PageRead.number(it) }.toSet()
+          focusKeys + PageRead.questions(PageRead.plain(ocrText), KEY_QUESTIONS)
+            .filter { q -> PageRead.number(q).let { it != null && it !in askedNumbers } }
+            .mapNotNull { q -> keyFor(q)?.let { q to it } }
+        } else emptyList()
+        if (pageKeys.isNotEmpty()) {
+          Log.i("ChatController", "page keys: ${focusKeys.size}/${pageQuestions.size} asked, ${pageKeys.size} on the page " + pageKeys.joinToString { "'${it.second.answer}'" })
+          AgentTrace.note("ADJUDICATE", "answer keys for ${focusKeys.size} of ${pageQuestions.size} asked photo question(s), ${pageKeys.size} on the page")
+        }
+        val research = if (ocrText.isNotBlank() && !photoCalc && prefs.webSearch && Tools.online(app) &&
+          focusKeys.size < pageQuestions.size.coerceAtLeast(1)) {
+          researchPage(answerId, ocrText, modelText, topic ?: asked, found, focusKeys.map { it.first }.toSet())
         } else ""
 
         val skippedAudio = attachments.count { it.kind == Attachment.Kind.AUDIO } - audio.size
@@ -1020,6 +1039,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         val keyQuestion: String? = if (ocrText.isNotBlank()) {
           pageQuestion.takeIf { PageRead.singleQuestion(it) }
         } else topic ?: asked
+        // One question on the photo with its own key: that key binds, like a typed question's.
+        if (ocrText.isNotBlank() && keyQuestion != null && pageQuestions.size == 1 && focusKeys.size == 1) {
+          bindingKey = focusKeys.single().second
+        }
         /** The web query the first round actually used, so a retry does not repeat it verbatim. */
         var planQueryUsed: String? = null
         // A photo's question is the text on the page, not the instruction typed under it.
@@ -1080,7 +1103,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
           if (hits.isNotEmpty()) {
             // Decided here, where the passages exist, and used further down to suppress a competing
             // web block. A study passage that states the answer settles the question.
-            bindingKey = hits.asSequence()
+            bindingKey = bindingKey ?: hits.asSequence()
               .mapNotNull { p -> Adjudicator.answerKey(p)?.takeIf { k -> keyQuestion != null && Adjudicator.answers(k, keyQuestion) } }
               .firstOrNull()
             knowledge = buildString {
@@ -1491,6 +1514,9 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
               append("page exactly as it is asked. Do not write web addresses or a sources line: the app lists the ")
               append("sources under the answer.]\n")
               append(research)
+            }
+            if (focusKeys.isNotEmpty()) {
+              append("\n\n").append(Adjudicator.keyNote(focusKeys, prefs.answerBengali || modelText.any { it in 'ঀ'..'৿' }))
             }
             // The user's instruction is the only scope; keep it last, after the page text.
             append("\n\n[Now follow my instruction, and only it: \"")
@@ -1935,6 +1961,17 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // An official answer key that binds is the exam's own answer: an answer that contradicts it
         // (measured: "(ঘ) অর্ণব" against the key's "অবনী") is replaced by the key's option and the
         // pack's explanation, instead of reaching a student preparing for that exam.
+        // Several keyed questions on a photo: each numbered part of the answer is held to its own key.
+        if (bindingKey == null && pageKeys.isNotEmpty() && !testCode) {
+          update(answerId) { line ->
+            val fixed = Adjudicator.enforceEach(line.text, pageKeys, bengaliAnswer)
+            if (fixed != null) {
+              Log.i("ChatController", "page keys enforced on '${line.text.take(60)}'")
+              AgentTrace.note("ADJUDICATE", "photo answer contradicted its answer key; those parts replaced")
+              line.copy(text = fixed)
+            } else line
+          }
+        }
         val key = bindingKey
         if (key != null && !testCode) {
           update(answerId) { line ->
@@ -2293,11 +2330,23 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     return fixed
   }
 
+  /**
+   * The study pack's answer key for one question read from a photo, or null. Keyword search on the
+   * question's own words (options included: they are the exam's fingerprint), then [Adjudicator.matches].
+   */
+  private fun keyFor(question: String): Adjudicator.Key? = runCatching {
+    Knowledge.search(app, PageRead.searchQuery(question).take(300), KEY_PASSAGES)
+      .asSequence()
+      .mapNotNull { Adjudicator.answerKey(it) }
+      .firstOrNull { Adjudicator.matches(it, question) }
+  }.getOrNull()
+
   /** The focus step said the photo's question needs arithmetic or a number conversion. */
   private var pageNeedsCalc = false
 
   private suspend fun researchPage(
     answerId: Long, page: String, ask: String, question: String, found: MutableList<Source>,
+    keyed: Set<String> = emptySet(),
   ): String {
     // Each question read from the page is searched AS WRITTEN, one search per question. The model's
     // own English phrase for the whole page missed: "Ionic compound solubility" for three questions on
@@ -2305,7 +2354,9 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     // exact answer. A question's own words are what a search engine matches best, and no model step
     // is needed to write them.
     // No focus found: the page's own items are the questions (the first few).
-    val asked = PageRead.questions(PageRead.plain(pageFocus.ifBlank { page }))
+    // A question the study pack's answer key already settles is not searched: the web's copy of it
+    // can only disagree.
+    val asked = PageRead.questions(PageRead.plain(pageFocus.ifBlank { page })).filterNot { it in keyed }
     if (asked.isNotEmpty()) {
       val each = (WEB_PAGE_BUDGET / asked.size).coerceAtLeast(450)
       return buildString {
@@ -3127,6 +3178,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
      * still ~55 s of worst case and normally the answer finishes in a tenth of it.
      */
     const val ANSWER_KEY_MAX_OUTPUT = 200
+    /** Passages searched for one photo question's answer key. */
+    const val KEY_PASSAGES = 6
+    /** Numbered questions on a photo checked against the answer keys. */
+    const val KEY_QUESTIONS = 8
     const val IMAGE_TOKENS = 280 // Gemma's vision budget per picture (same as agent.py)
     /** Web text for a photo's questions, shared between them (the 4096-token window holds the picture too). */
     const val WEB_PAGE_BUDGET = 1500

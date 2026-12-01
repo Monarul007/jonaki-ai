@@ -58,6 +58,9 @@ object PageRead {
 
   private fun label(line: String): String? = LABEL.find(line)?.groupValues?.get(1)?.let(::asciiDigits)
 
+  /** A numbered question's number in plain digits ("৩. …" → "3"), or null for a part or no label. */
+  fun number(question: String): String? = if (level(question) == 1) label(question) else null
+
   /**
    * Line [start] and the lines that belong to it: everything up to the next line numbered at the same
    * level or above. A numbered question keeps its lettered options; a lettered part stops at the next
@@ -127,7 +130,7 @@ object PageRead {
    * (a section heading) is dropped when there are numbered items; "explain …" items have no question
    * mark, so that cannot be the test.
    */
-  fun questions(text: String): List<String> {
+  fun questions(text: String, limit: Int = MAX_QUESTIONS): List<String> {
     val ls = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
     val top = ls.map(::level).filter { it > 0 }.minOrNull()
     val starts = { l: String -> if (top != null) level(l) == top else ITEM.containsMatchIn(l) }
@@ -137,7 +140,7 @@ object PageRead {
     }
     val all = units.map { it.joinToString(" ") }
     val numbered = all.filter { starts(it) }
-    return (numbered.ifEmpty { all }).take(MAX_QUESTIONS)
+    return (numbered.ifEmpty { all }).take(limit)
   }
 
   /** A question as a search phrase: its own words, without the item number in front. */
