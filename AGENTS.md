@@ -141,6 +141,10 @@ isolated but doubles KV memory, so it is not used; `ResponseFormat.json` needs `
   Where `expect` and the study pack disagree, the pack wins (the owner confirmed 2026-12-01: Iqbal for
   the two-nation theory, 5 emergencies). Each photo question is matched to its pack answer key
   (`Adjudicator.matches`/`enforceEach`): "honorary" and the camera copy's question 5 went from wrong to right.
+  An option named with another option's letter is relabelled from its words (`Adjudicator.fixLetters`).
+  Phone run of 1.0.28 + these (2026-12-01): 8 right / 7 partly / 3 wrong. Left: handwriting (essay,
+  Tagore), the neutron count (answers 235), "10 °C" and NH₃ reversed on the full chem page, Golan (no key,
+  web says Saudi Arabia), and option lines the reader garbles beyond matching ("(9) 8 () 4").
 - **`LoadPlan`: one interrupted load is a suspect, two are a failure.** An `adb install` during the GPU
   load used to put the phone on the CPU for the whole version.
 - **A 574×280 test page proves nothing about vision.** The engine upscales it to 1104×528; use the

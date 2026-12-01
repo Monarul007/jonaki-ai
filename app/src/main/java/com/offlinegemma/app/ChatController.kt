@@ -1961,6 +1961,19 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // An official answer key that binds is the exam's own answer: an answer that contradicts it
         // (measured: "(ঘ) অর্ণব" against the key's "অবনী") is replaced by the key's option and the
         // pack's explanation, instead of reaching a student preparing for that exam.
+        // An option named with another option's letter ("(c) Sodium" where the page has "(a) Sodium")
+        // gets its own letter back. The options come from the photo's questions, or the typed one.
+        if (!testCode && !photoCalc) {
+          val withOptions = if (ocrText.isNotBlank()) pageQuestions + PageRead.questions(PageRead.plain(ocrText), KEY_QUESTIONS)
+            else listOf(topic ?: asked)
+          update(answerId) { line ->
+            val fixed = Adjudicator.fixLetters(line.text, withOptions)
+            if (fixed != line.text) {
+              Log.i("ChatController", "option letters fixed: '${line.text.take(60)}' -> '${fixed.take(60)}'")
+              line.copy(text = fixed)
+            } else line
+          }
+        }
         // Several keyed questions on a photo: each numbered part of the answer is held to its own key.
         if (bindingKey == null && pageKeys.isNotEmpty() && !testCode) {
           update(answerId) { line ->

@@ -55,6 +55,13 @@ class PageKeysTest {
     assertTrue(one, one.startsWith("(খ) চণ্ডীদাস"))
   }
 
+  @Test fun aMissingKeyOptionIsStillTheKeys() {
+    // Second camera run: the reader dropped the words of (খ) altogether.
+    val q = "৫. 'এমন পিরিতি কভু নাহি দেখি শুনি' - পদটির রচয়িতা কে? (ক) বিদ্যাপতি (খ) (গ) জ্ঞানদাস (ঘ) গোবিন্দদাস"
+    assertTrue(Adjudicator.matches(chandidas, q))
+    assertEquals("খ" to "চণ্ডীদাস", Adjudicator.keyChoice(chandidas, q))
+  }
+
   @Test fun optionsAreReadFromThePhotoAndFromThePack() {
     assertEquals(listOf("ক" to "৫", "খ" to "৩", "গ" to "৪", "ঘ" to "৭"), Adjudicator.options(qEmergency))
     assertEquals(4, Adjudicator.options(emergency.question).size)
@@ -99,6 +106,29 @@ class PageKeysTest {
   @Test fun theNoteNamesEachKeysOption() {
     val note = Adjudicator.keyNote(listOf(qHonorary to honorary), bengali = false)
     assertTrue(note, note.contains("What is the antonym of 'honorary'? → (a) salaried"))
+  }
+
+  @Test fun anOptionNamedWithTheWrongLetterGetsItsOwn() {
+    val q5 = "5. Which metal catches fire when dropped in water? (a) Sodium (b) Magnesium (c) Radium (d) Uranium"
+    val answer = "**5. Which metal catches fire when dropped in water?**\n(c) Sodium Sodium catches fire when dropped in water.\nAnswer: (c) Sodium"
+    val fixed = Adjudicator.fixLetters(answer, listOf(qHonorary, q5))
+    assertEquals(answer.replace("(c) Sodium", "(a) Sodium"), fixed)
+  }
+
+  @Test fun aBareNumberInBracketsBecomesItsOption() {
+    assertEquals("উত্তর: (ক) ৫ বার।", Adjudicator.fixLetters("উত্তর: (৫) বার।", listOf(qEmergency, qGreenhouse)))
+  }
+
+  @Test fun rightLettersAndUnclearCasesAreLeftAlone() {
+    val q5 = "5. Which metal catches fire when dropped in water? (a) Sodium (b) Magnesium (c) Radium (d) Uranium"
+    val ok = "(a) Sodium. (c) Radium is radioactive, and (d) official is not the antonym."
+    assertEquals(ok, Adjudicator.fixLetters(ok, listOf(qHonorary, q5)))
+    // A numbered step is not an answer, even on a page whose options are numbers.
+    val steps = "(1) First, add the two numbers together and divide."
+    assertEquals(steps, Adjudicator.fixLetters(steps, listOf("1. কত? (ক) 1 (খ) 2 (গ) 3 (ঘ) 4")))
+    // "৫" is an option in two questions with different letters: no way to tell which is meant.
+    val two = listOf(qEmergency, "৬. কত? (ক) ২ (খ) ৫ (গ) ৬ (ঘ) ৮")
+    assertEquals("উত্তর: (৫) বার।", Adjudicator.fixLetters("উত্তর: (৫) বার।", two))
   }
 
   @Test fun aQuestionsNumberIsPlainDigits() {

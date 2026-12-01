@@ -130,13 +130,13 @@ object Adjudicator {
   }
 
   /** "(ক) আল্লামা ইকবাল (খ) …" or the pack's "ক) … খ) …", as (label, text). Ends at the key's "উত্তর:". */
-  fun options(s: String): List<Pair<String, String>> {
+  fun options(s: String, keepEmpty: Boolean = false): List<Pair<String, String>> {
     val body = s.split(KEY_MARK, limit = 2).first()
     val marks = OPTION_START.findAll(body).toList()
     return marks.mapIndexed { i, m ->
       val end = if (i + 1 < marks.size) marks[i + 1].range.first else body.length
       m.groupValues[1] to body.substring(m.range.last + 1, end).trim().trimEnd('।', '.', ',', ';').trim()
-    }.filter { it.second.isNotBlank() }
+    }.filter { keepEmpty || it.second.isNotBlank() }
   }
 
   /** The question's own option that the key names, or null when none of them is the key's answer. */
@@ -151,7 +151,9 @@ object Adjudicator {
    * garbled one is the key's: it is shown with the key's own words.
    */
   fun keyChoice(key: Key, question: String): Pair<String, String>? {
-    val mine = options(question)
+    // Empty options kept: the camera copy read "(খ) চণ্ডীদাস" as a bare "(খ)", and dropping it put
+    // the other options out of place.
+    val mine = options(question, keepEmpty = true)
     keyOption(key, mine)?.let { return it }
     val theirs = options(key.question)
     val at = theirs.indexOfFirst { sameOption(it.second, key.answer) }
@@ -174,7 +176,9 @@ object Adjudicator {
     .split(' ').filter { it.isNotEmpty() }.toSet()
 
   private val KEY_MARK = Regex("""উত্তর\s*[:：]""")
-  private val OPTION_START = Regex("""(?:^|\s)\(?([কখগঘ]|[a-dA-D])\)\s*""")
+  // A look-behind, not a consumed space: "(খ) (গ) জ্ঞানদাস" has an empty (খ), and eating the space
+  // after it hid the (গ) that follows.
+  private val OPTION_START = Regex("""(?<![^\s])\(?([কখগঘ]|[a-dA-D])\)\s*""")
 
   /**
    * The keys for a photo's questions, as one note for the prompt. The model is told them up front so
@@ -230,6 +234,41 @@ object Adjudicator {
       changed = true
     }
     return if (changed) lines.joinToString("\n").trimEnd() else null
+  }
+
+  /**
+   * An option named with the wrong letter gets its own letter back: measured "(c) Sodium" where the
+   * page has "(a) Sodium", and "(৫) বার" where the page has "(ক) ৫". The words are what the model
+   * chose; the letter is the part it copies badly. Changed only when exactly one option of the
+   * [questions] fits, so a text two questions share is left alone.
+   */
+  fun fixLetters(answer: String, questions: List<String>): String {
+    val all = questions.map { options(it) }.filter { it.size >= 2 }.flatten().distinct()
+    if (all.isEmpty()) return answer
+    val labels = all.map { it.first }.toSet()
+    return LABELED.replace(answer) { m ->
+      val label = m.groupValues[1]
+      val after = m.groupValues[2]
+      val fits = all.filter { startsWith(after, it.second) }.distinctBy { it.first }
+      val named = all.filter { tokens(label) == tokens(it.second) }.distinctBy { it.first }
+      when {
+        label in labels && fits.size == 1 && fits[0].first != label && all.none { it.first == label && startsWith(after, it.second) } ->
+          "(${fits[0].first}) $after"
+        // Only as a short answer ("(৫) বার।"), never a numbered step "(1) First, …" on a page whose
+        // options happen to be numbers.
+        label !in labels && named.size == 1 && after.trim().length <= 12 -> "(${named[0].first}) $label $after"
+        else -> m.value
+      }
+    }
+  }
+
+  private val LABELED = Regex("""\(([^()\s]{1,4})\)[ \t]*([^\n()]{1,80})""")
+
+  /** [text] opens with the whole of [option], word for word. */
+  private fun startsWith(text: String, option: String): Boolean {
+    val t = plainDigits(nfc(text)).lowercase().replace(Regex("""[^\p{L}\p{M}\p{N}]+"""), " ").trim().split(' ')
+    val o = plainDigits(nfc(option)).lowercase().replace(Regex("""[^\p{L}\p{M}\p{N}]+"""), " ").trim().split(' ')
+    return o.isNotEmpty() && o.first().isNotEmpty() && t.size >= o.size && t.subList(0, o.size) == o
   }
 
   /** The first option label an answer's opening line names, when it is one of the question's. */
