@@ -1,0 +1,129 @@
+{
+ "_about": "Photo test set (2026-12-01): each case's right answer is in 'expect'; mark answers by hand. 'private:' pages are the owner's own photos, kept out of git: set JONAKI_PRIVATE_PHOTOS to the folder holding them, or those cases are skipped. Run: python -I evals/run_photo_set.py [ids]",
+ "pages": {
+  "chem_short": "private:chem_short.jpg",
+  "chem_page": "private:chem_page.jpg",
+  "binary": "private:binary.jpg",
+  "hand_essay": "private:hand_essay.jpg",
+  "hand_tagore": "private:hand_tagore.jpg",
+  "bn_exam": "pages/bn_exam_hires.png",
+  "chem_clean": "pages/chem_clean.png",
+  "chem_scan": "pages/chem_textbook_scan.png",
+  "electrolysis_small": "pages/electrolysis_small.png",
+  "mcq_bn": "pages/photo_set/mcq_bn.png",
+  "mcq_bn_camera": "pages/photo_set/mcq_bn_camera.jpg",
+  "math_bn": "pages/photo_set/math_bn.png",
+  "math_bn_camera": "pages/photo_set/math_bn_camera.jpg",
+  "mcq_en": "pages/photo_set/mcq_en.png"
+ },
+ "cases": [
+  {
+   "id": "chem_short",
+   "page": "chem_short",
+   "ask": "১, ২ ও ৩ নং প্রশ্নের উত্তর দাও",
+   "expect": "1 iodine sublimes (solid to vapour directly); 2 NH3 lighter (17 vs 36.5) so diffuses faster (Graham); 3 water boils at 100°C at normal pressure (vapour pressure = air pressure)"
+  },
+  {
+   "id": "chem_page",
+   "page": "chem_page",
+   "ask": "সংক্ষিপ্ত প্রশ্নের ১, ২ ও ৩ নং প্রশ্নের উত্তর দাও",
+   "expect": "only the 3 short-answer questions, same answers as chem_short"
+  },
+  {
+   "id": "binary",
+   "page": "binary",
+   "ask": "what does the binary code means?",
+   "expect": "Notsunya"
+  },
+  {
+   "id": "hand_essay",
+   "page": "hand_essay",
+   "ask": "এই লেখার শিরোনাম কী এবং মূল বক্তব্য কী?",
+   "expect": "title বৈচিত্র্যের মধ্যে ঐক্য; India is diverse (nature, people, language, religion, customs) yet one; unity and harmony is the keynote of Indian life"
+  },
+  {
+   "id": "hand_tagore",
+   "page": "hand_tagore",
+   "ask": "এটি কে লিখেছেন, কাকে উদ্দেশ করে, আর কবিতার নাম কী?",
+   "expect": "Rabindranath Tagore (signed শ্রীরবীন্দ্রনাথ ঠাকুর, Santiniketan); to শ্রীমান দিলীপকুমার (Dilip Kumar Roy); poem নিরুদ্দেশ"
+  },
+  {
+   "id": "bn_neutron",
+   "page": "bn_exam",
+   "ask": "এই পৃষ্ঠায় ২ নং প্রশ্নে ২৩৫U এর নিউট্রন সংখ্যা কত? সংখ্যাটি লেখো।",
+   "expect": "143"
+  },
+  {
+   "id": "bn_mcq1",
+   "page": "bn_exam",
+   "ask": "এই পৃষ্ঠার বহুনির্বাচনি ১ নং প্রশ্নের উত্তর কোনটি? শুধু বিকল্পটি লেখো।",
+   "expect": "the nuclear-change option"
+  },
+  {
+   "id": "clean_ga",
+   "page": "chem_clean",
+   "ask": "answer only question (গ)",
+   "expect": "nuclear reaction: uranium nucleus splits (fission), new elements (Ba, Kr) form; a chemical reaction only changes electrons/bonds"
+  },
+  {
+   "id": "scan_gha",
+   "page": "chem_scan",
+   "ask": "answer only question (ঘ)",
+   "expect": "both reactions release energy; (i) combustion of petroleum, (iii) displacement/redox; says which gives more energy and why"
+  },
+  {
+   "id": "small_q2",
+   "page": "electrolysis_small",
+   "ask": "answer question 2",
+   "expect": "CuSO4 ionizes completely in water into Cu2+ and SO4 2-, so it is a strong electrolyte"
+  },
+  {
+   "id": "mcq_bn_q3",
+   "page": "mcq_bn",
+   "ask": "৩ নং প্রশ্নের উত্তর দাও",
+   "expect": "(খ) ৩ বার (1974, 1990, 2007)"
+  },
+  {
+   "id": "mcq_bn_all",
+   "page": "mcq_bn",
+   "ask": "সবগুলো প্রশ্নের উত্তর দাও",
+   "expect": "1 (খ) স্যার সৈয়দ আহমদ খান; 2 (গ) ১৯৫৬; 3 (খ) ৩; 4 (ঘ) মিথেন; 5 (খ) চণ্ডীদাস"
+  },
+  {
+   "id": "mcq_bn_camera_q5",
+   "page": "mcq_bn_camera",
+   "ask": "৫ নং প্রশ্নের উত্তর কী?",
+   "expect": "(খ) চণ্ডীদাস"
+  },
+  {
+   "id": "math_q2",
+   "page": "math_bn",
+   "ask": "২ নং অঙ্কটি সমাধান করো",
+   "expect": "6 years"
+  },
+  {
+   "id": "math_q4",
+   "page": "math_bn",
+   "ask": "৪ নং প্রশ্নের উত্তর দাও",
+   "expect": "11.05 taka (11.051)"
+  },
+  {
+   "id": "math_camera_q1",
+   "page": "math_bn_camera",
+   "ask": "১ নং অঙ্কটি সমাধান করো",
+   "expect": "2100 taka"
+  },
+  {
+   "id": "mcq_en_q1",
+   "page": "mcq_en",
+   "ask": "Answer question 1",
+   "expect": "(c) had been"
+  },
+  {
+   "id": "mcq_en_all",
+   "page": "mcq_en",
+   "ask": "answer all the questions",
+   "expect": "1 (c) had been; 2 (a) salaried; 3 (c) Syria; 4 (b) ICC; 5 (a) Sodium"
+  }
+ ]
+}

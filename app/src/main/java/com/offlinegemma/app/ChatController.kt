@@ -916,7 +916,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
           Log.i("ChatController", "photo read: ${ocrText.length} chars, confidence $worst, canSee=${gemma.canSee}")
           // A reading the reader itself does not trust (handwriting, a blurred shot) would only
           // mislead a model that can look at the picture; a phone that cannot see keeps it anyway.
-          val trusted = worst >= OCR_TRUST || !gemma.canSee
+          // Handwriting read as print: low confidence, or middling confidence with made-up English words.
+          // A printed scan at 79 also had English words and was thrown away, so the word test only
+          // applies below OCR_SURE.
+          val trusted = (worst >= OCR_TRUST && !(worst < OCR_SURE && PageRead.looksHandwritten(ocrText))) || !gemma.canSee
           if (!trusted) ocrText = ""
           lowReadQuality = !gemma.canSee && worst < OCR_TRUST
           status = null
@@ -954,6 +957,8 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         pageNeedsCalc = false
         if (ocrText.isNotBlank()) {
           pageFocus = findPageFocus(ocrText, modelText)
+          // A page of numbers (binary) is read whole: the focus step picked one of its two lines.
+          if (PageRead.mostlyNumbers(PageRead.plain(ocrText))) pageFocus = ""
           // Proofread the question lines against a close-up of them before anyone sees or uses them.
           // The text reader gets whole words right and small marks wrong — "NH₃" read as "NH,",
           // "HCl" as "HCI", "৩." as "©.", "স্ফুটনাংক" as "স্কুটনাংক", "100° C" as "100” 0 ”" — while
@@ -1021,6 +1026,9 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         val searchFor = when {
           pageQuestion.isNotBlank() -> pageQuestion
           ocrText.isNotBlank() -> PageRead.plain(ocrText)
+          // A photo with no readable text (handwriting, a picture) has no question to look up: the
+          // typed instruction ("who wrote this?") pulled an unrelated answer key, printed as the answer.
+          attachments.any { it.kind == Attachment.Kind.IMAGE } -> ""
           topic != null -> topic
           !voice -> modelText      // typed with no words of its own (attachment only), as before
           else -> ""
@@ -1572,9 +1580,9 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             // Stopped when it stalls, not when it is long: a fixed 5-minute ceiling cut a steadily
             // written compound-interest answer on every slow-phone run. Hidden reasoning while the
             // model thinks counts as progress. The overall ceilings stay as a last resort.
-            val limit = if (rewriting) ROUND_TIMEOUT_MS else FIRST_TIMEOUT_MS
+            val limit = (if (rewriting) ROUND_TIMEOUT_MS else FIRST_TIMEOUT_MS) * TestClock.scale
             kotlinx.coroutines.withTimeout(limit) {
-              StallGuard.collect(flow, FIRST_TOKEN_MS, STALL_MS, progress = { gemma.lastThought.length }) { piece ->
+              StallGuard.collect(flow, FIRST_TOKEN_MS * TestClock.scale, STALL_MS * TestClock.scale, progress = { gemma.lastThought.length }) { piece ->
                 out += piece
                 // A reply stuck repeating itself is cut where the loop began and stopped.
                 LoopGuard.loopStart(out)?.let { at ->
@@ -1944,7 +1952,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // wrong too: the student gets the calculator's result and steps instead, labelled as such,
         // never two different answers side by side.
         val worked = lastWorkedResult
-        if (photoCalc && worked.isNotBlank() && !testCode) update(answerId) {
+        // Only for a page that is mostly numbers (binary, a table of figures), where the set-up is
+        // mechanical. For a word problem the set-up itself can be wrong, and replacing the answer put
+        // a list of guessed steps ("assuming 10 years later") in front of the student.
+        if (photoCalc && PageRead.mostlyNumbers(pageNumbers) && worked.isNotBlank() && !testCode) update(answerId) {
           if (it.text.contains(worked)) it
           else it.copy(
             text = (if (bengaliAnswer) "**ফোনের ক্যালকুলেটরে হিসাব করা ফল: $worked**\n\nধাপগুলো:\n"
@@ -2235,7 +2246,8 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       gemma.oneShot(
         "Page text (each line tagged with its position):\n${page.take(1500)}\n\nMy instruction: ${ask.take(300)}\n\n" +
           "Copy, word for word, the question my instruction asks about and the page lines it refers " +
-          "to (by number or position), each with its [Line N] tag. Then add one last line: CALC: YES " +
+          "to (by number or position), each with its [Line N] tag; if my instruction asks about every " +
+          "question on the page, reply ALL instead of lines. Then add one last line: CALC: YES " +
           "if answering needs arithmetic or converting numbers (such as binary to decimal), otherwise CALC: NO.",
         220,
       ).trim()
@@ -2245,7 +2257,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     status = null
     // The model decides whether the page needs numbers worked out; the app only reads its label.
     pageNeedsCalc = PageRead.saysCalc(about)
-    val kept = PageRead.keepRealLines(about, page)
+    val kept = PageRead.focus(about, page, ask)
     Log.i("ChatController", "page focus: '${kept.take(200)}' calc=$pageNeedsCalc (model said ${about.length} chars)")
     return kept
   }
@@ -3120,6 +3132,8 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
     const val WEB_PAGE_BUDGET = 1500
     /** Tesseract's mean confidence below which its reading of a photo is not used (handwriting). */
     const val OCR_TRUST = 55
+    /** At or above this confidence a reading is print, whatever words it holds. */
+    const val OCR_SURE = 70
     const val AUDIO_TOKENS_PER_SEC = 25
     /** Reference passages per answer, and how much of each to include. */
     const val KNOWLEDGE_PASSAGES = 3

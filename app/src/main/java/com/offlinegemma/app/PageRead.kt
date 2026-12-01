@@ -42,18 +42,101 @@ object PageRead {
   // A line that starts a new numbered item: "১.", "2)", "(ক)", "©." (a misread "৩.").
   private val ITEM = Regex("""^\s*(\(\S{1,2}\)|\S{1,3}[.)।])\s+""")
 
+  // The item's own label: a number ("১.", "2,", "৩)") or one letter or a short roman ("(ক)", "গ)", "(ii)").
+  private val LABEL = Regex("""^\s*\(?([০-৯0-9]{1,3}|[ঀ-৿]|[a-zA-Z]{1,4})[.)।,](\s|$)""")
+
+  private fun asciiDigits(s: String) = s.map { if (it in '০'..'৯') '0' + (it - '০') else it }.joinToString("")
+
+  /** A line's numbering: 1 = a numbered question ("২."), 2 = a lettered part or option ("(খ)"), 0 = none. */
+  internal fun level(line: String): Int {
+    val m = LABEL.find(line) ?: return 0
+    // Anything in brackets is a part or an option: the reader turned "(ক) ৪ (খ) ৭" into "(9) 8 () 4",
+    // and a bracketed "(9)" counted as a new question cut question 3 off from its options.
+    if (line.trimStart().startsWith("(")) return 2
+    return if (m.groupValues[1].all { it.isDigit() }) 1 else 2
+  }
+
+  private fun label(line: String): String? = LABEL.find(line)?.groupValues?.get(1)?.let(::asciiDigits)
+
   /**
-   * The separate questions in [text] (plain lines): a numbered line starts a new one and the lines
-   * after it continue it. An unnumbered line before them (a section heading) is dropped when there
-   * are numbered items; "explain …" items have no question mark, so that cannot be the test.
+   * Line [start] and the lines that belong to it: everything up to the next line numbered at the same
+   * level or above. A numbered question keeps its lettered options; a lettered part stops at the next
+   * part. Measured: the focus step named only "৩. বাংলাদেশে …কতবার…" and the options never reached the
+   * model, which then guessed.
+   */
+  internal fun itemLines(all: List<Pair<Int, String>>, start: Int): List<Int> {
+    val i = all.indexOfFirst { it.first == start }
+    if (i < 0) return emptyList()
+    val lv = level(all[i].second)
+    if (lv == 0) return listOf(start)
+    val out = mutableListOf(start)
+    var j = i + 1
+    while (j < all.size && out.size < MAX_ITEM_LINES) {
+      val l = level(all[j].second)
+      if (l in 1..lv) break
+      out += all[j].first
+      j++
+    }
+    return out
+  }
+
+  /** The item labels an instruction names: its numbers, and single letters in brackets ("(গ)"). */
+  internal fun requested(instruction: String): List<String> =
+    (Regex("""[০-৯0-9]+""").findAll(instruction).map { asciiDigits(it.value) } +
+      Regex("""\(([ঀ-৿a-zA-Z]{1,4})\)""").findAll(instruction).map { it.groupValues[1] }).distinct().toList()
+
+  /**
+   * The page lines a question is about, tagged, from the focus step's [reply] and the [instruction]:
+   * "" = the whole page (the reply said ALL, or nothing usable).
+   *
+   * The model names first lines; the app adds each item's own lines ([itemLines]). A number in the
+   * instruction that matches exactly one item's own number wins over the model's pick: asked "৩ নং",
+   * the model named question 1's options. A number on several items (two sections both have "১.")
+   * keeps the one the model named. The digit "8" is also read as "৪" on a page numbered in Bengali:
+   * the reader takes one for the other.
+   */
+  fun focus(reply: String, page: String, instruction: String): String {
+    if (reply.lines().any { Regex("""^\W*(LINES\W*)?ALL\W*$""", RegexOption.IGNORE_CASE).matches(it.trim()) }) return ""
+    val all = lines(page).entries.map { it.key to it.value }
+    if (all.isEmpty()) return ""
+    val byLine = all.toMap()
+    val named = reply.lines().mapNotNull { TAG.find(it)?.groupValues?.get(1)?.toIntOrNull() }.filter { it in byLine }
+    // Lines the model copied without their tags are found by their text, and widened the same way:
+    // untagged, the options of "all five questions" never reached the answer.
+    val picked = named.ifEmpty { lines(keepRealLines(reply, page)).keys.toList() }
+    val fromModel = picked.flatMap { itemLines(all, it) }.toSet()
+    val bengaliNumbers = all.any { level(it.second) == 1 && LABEL.find(it.second)!!.groupValues[1].any { c -> c in '০'..'৯' } }
+    fun same(a: String, b: String) = a == b || (bengaliNumbers && a.replace('8', '4') == b.replace('8', '4'))
+    val resolved = mutableSetOf<Int>()
+    for (want in requested(instruction)) {
+      val cands = all.filter { (_, t) -> label(t)?.let { same(it, want) } == true }.map { it.first }
+      val pick = if (cands.size == 1) cands else cands.filter { it in fromModel }
+      pick.forEach { resolved += itemLines(all, it) }
+    }
+    val chosen = when {
+      resolved.isEmpty() -> fromModel
+      resolved.none { it in fromModel } -> resolved
+      else -> resolved + fromModel
+    }
+    return chosen.sorted().joinToString("\n") { "[Line $it] ${byLine[it]}" }
+  }
+
+  /**
+   * The separate questions in [text] (plain lines): a line numbered at the page's top level starts a
+   * new one; lettered options under it and wrapped lines continue it. An unnumbered line before them
+   * (a section heading) is dropped when there are numbered items; "explain …" items have no question
+   * mark, so that cannot be the test.
    */
   fun questions(text: String): List<String> {
+    val ls = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    val top = ls.map(::level).filter { it > 0 }.minOrNull()
+    val starts = { l: String -> if (top != null) level(l) == top else ITEM.containsMatchIn(l) }
     val units = mutableListOf<MutableList<String>>()
-    for (l in text.lines().map { it.trim() }.filter { it.isNotEmpty() }) {
-      if (units.isEmpty() || ITEM.containsMatchIn(l)) units += mutableListOf(l) else units.last() += l
+    for (l in ls) {
+      if (units.isEmpty() || starts(l)) units += mutableListOf(l) else units.last() += l
     }
     val all = units.map { it.joinToString(" ") }
-    val numbered = all.filter { ITEM.containsMatchIn(it) }
+    val numbered = all.filter { starts(it) }
     return (numbered.ifEmpty { all }).take(MAX_QUESTIONS)
   }
 
@@ -79,15 +162,18 @@ object PageRead {
   internal fun noise(line: String): Boolean {
     val tokens = line.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
     if (tokens.size < 4) return false
-    val bad = tokens.count { t ->
-      t.count { it.isLetterOrDigit() } <= 1 || Character.getType(t[0]).let {
-        it == Character.NON_SPACING_MARK.toInt() || it == Character.COMBINING_SPACING_MARK.toInt()
-      } || '_' in t
-    }
-    return bad * 2 > tokens.size
+    fun junkMark(t: String) = Character.getType(t[0]).let {
+      it == Character.NON_SPACING_MARK.toInt() || it == Character.COMBINING_SPACING_MARK.toInt()
+    } || '_' in t || t.none { it.isLetterOrDigit() || it in "()[]" }
+    val bad = tokens.count { t -> t.count { it.isLetterOrDigit() } <= 1 || junkMark(t) }
+    // Short pieces alone are not junk: an options line "(ক) ৫ (খ) ৩" is all short pieces and was
+    // dropped, so question 3's answers never reached the model. Junk also has marks no print makes:
+    // a vowel sign with no letter, "_", a piece of bare symbols ("+।।").
+    return bad * 2 > tokens.size && tokens.count(::junkMark) >= 2
   }
 
   private const val MAX_QUESTIONS = 4
+  private const val MAX_ITEM_LINES = 12
 
   /** More lines than this make a close-up too tall for the model to read letter by letter. */
   const val PROOFREAD_MAX_LINES = 8
@@ -149,15 +235,16 @@ object PageRead {
     while (i > 0 || j > 0) {
       when {
         i > 0 && j > 0 && cost[i][j] == cost[i - 1][j - 1] + (1 - similarity(a[i - 1], b[j - 1])) * 1.5 -> {
-          out.addFirst(if (bengaliWord(a[i - 1])) a[i - 1] else noTrailingQuote(b[j - 1])); i--; j--
+          out.addFirst(if (bengaliWord(a[i - 1]) || cleanNumber(a[i - 1])) a[i - 1] else noTrailingQuote(b[j - 1])); i--; j--
         }
         i > 0 && cost[i][j] == cost[i - 1][j] + 1 -> {
           // Only the reader saw it: a Bengali word stays, a stray mark ("0", "”", "|") goes.
-          if (bengaliWord(a[i - 1])) out.addFirst(a[i - 1]); i--
+          if (bengaliWord(a[i - 1]) || cleanNumber(a[i - 1])) out.addFirst(a[i - 1]); i--
         }
         else -> {
-          // Only the copy has it: a mark the reader lost stays, a Bengali word the copy made up goes.
-          if (!bengaliWord(b[j - 1])) out.addFirst(b[j - 1]); j--
+          // Only the copy has it: a number or mark the reader lost stays; a word the copy made up goes
+          // (measured: "Bytes", "paginate", "Djibouti" in the middle of Bengali questions).
+          if (b[j - 1].none { it.isLetter() } || b[j - 1].length <= 2 && !bengaliWord(b[j - 1])) out.addFirst(b[j - 1]); j--
         }
       }
     }
@@ -170,7 +257,15 @@ object PageRead {
     return if (trimmed.isNotEmpty() && trimmed.last().let { it.isLetterOrDigit() || it == '°' } && trimmed.any { it.isDigit() }) trimmed else t
   }
 
-  private const val BN_PUNCT ="?।,;:!'‘’\"()-–—"
+  /**
+   * A number the reader saw cleanly ("৯৮০০", "২:৩:৪:৫", "10%", "2,"): kept over the copy's. Measured on
+   * a clean maths page: the reader had every number right and the model's copy turned ৯৮০০ into ৪৮০০,
+   * ৩০ into ৬০ and ৫:১ into ১৫. A number with a stray mark in it ("100”") is still the copy's.
+   */
+  internal fun cleanNumber(w: String): Boolean =
+    w.any { it.isDigit() } && w.all { it.isDigit() || it in ".,:;/%।?-" }
+
+  private const val BN_PUNCT = "?।,;:!'‘’\"()-–—"
 
   /** A word written in Bengali letters (with its own punctuation), and nothing else. */
   internal fun bengaliWord(w: String): Boolean =
@@ -228,6 +323,27 @@ object PageRead {
       val stray = t.any { it in STRAY }
       stray && (t.any { it.isDigit() } || t.all { it in STRAY || it in ".,:;" })
     }
+
+  /**
+   * A reading that is really handwriting read as print: Bengali lines full of short made-up English
+   * words. Measured on a handwritten essay: confidence 57 (above the cut-off) and lines like
+   * "CUT হুল aT _লীলাতুমি", "'সব hat এই টবচিশের সুস্পষ্ট ara sits". Printed science pages have
+   * Latin too, but as formulas and capitals ("NH₃", "HCl", "CuCl₂"), which are not counted.
+   */
+  private val FORMULA = Regex("""([A-Z][a-z]?)+""")
+
+  fun looksHandwritten(page: String): Boolean {
+    val bn = lines(page).values.filter { l -> l.any { it.isLetter() && it in 'ঀ'..'৿' } }
+    if (bn.size < 3) return false
+    val fake = bn.sumOf { l ->
+      l.split(Regex("""\s+""")).count { t ->
+        val w = t.trim { !it.isLetter() }
+        w.length in 2..8 && w.all { it in 'a'..'z' || it in 'A'..'Z' } && w.any { it in 'a'..'z' } &&
+          !FORMULA.matches(w) // "Kr", "Zn", "CuCl": element symbols, not words
+      }
+    }
+    return fake >= 6 && fake * 3 >= bn.size
+  }
 
   /** At most one question in [text], so one answer key can stand for it. */
   fun singleQuestion(text: String): Boolean =

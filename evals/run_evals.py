@@ -61,7 +61,9 @@ def run_case(case, page_uris, outdir):
                # JONAKI_HARNESS=1 answers through the agent harness, =0 through the old pipeline.
                "harness": os.environ.get("JONAKI_HARNESS", "0") == "1",
                # JONAKI_OCR=0 sends the picture to the model with no text reading: vision only.
-               "ocr": os.environ.get("JONAKI_OCR", "1") != "0"}
+               "ocr": os.environ.get("JONAKI_OCR", "1") != "0",
+               # JONAKI_SLOW=4 stretches the app's time limits 4x for a slow test device (the CPU emulator).
+               "slow": int(os.environ.get("JONAKI_SLOW", "1"))}
     if case.get("before"):
         payload["before"] = case["before"]
     if case.get("page"):

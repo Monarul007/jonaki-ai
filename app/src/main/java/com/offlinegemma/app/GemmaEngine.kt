@@ -366,7 +366,7 @@ class GemmaEngine(private val context: Context, private val prefs: Prefs) {
       // treats as "no answer".
       side = temp
       val watchdog = java.util.Timer("oneShot-watchdog", true).apply {
-        schedule(object : java.util.TimerTask() { override fun run() { runCatching { temp.cancelProcess() } } }, timeoutMs)
+        schedule(object : java.util.TimerTask() { override fun run() { runCatching { temp.cancelProcess() } } }, timeoutMs * TestClock.scale)
       }
       try {
         val parts = buildList {

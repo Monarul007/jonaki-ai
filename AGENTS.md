@@ -129,6 +129,15 @@ isolated but doubles KV memory, so it is not used; `ResponseFormat.json` needs `
   (one search per question, as printed). Number work (`CALC: YES` or mostly digits) skips the web and
   goes to `WorkedSteps`; an answer that never states the computed result is replaced by the
   calculator's steps. `LoopGuard` stops a reply repeating itself ("1111…"). Photo turns take ~90–110 s.
+- **Photo test set (`evals/photo_set.json`, `evals/run_photo_set.py`).** 18 cases, right answers in
+  `expect`, mark by hand. The owner's own photos are `private:` (kept out of git; locally in
+  `D:\practice\litert-lm\private_photos`, set `JONAKI_PRIVATE_PHOTOS`). Phone run 2026-12-01: 3 right /
+  4 partly / 11 wrong → 6 / 7 / 5 after the item rules in `PageRead.focus` (a number in the instruction
+  picks the page's own item; a question keeps its options; bracketed labels are parts/options; untagged
+  picks are widened too), clean reader numbers kept over the copy's, and the handwriting word test only
+  below confidence 70. What is left is mostly the model's own facts (MCQ keys), "10 °C", and readings too
+  poor to use. The CPU emulator is too slow for photos (first word > 3 min); `JONAKI_SLOW=4` stretches
+  the limits there (`TestClock`), but use the phone.
 - **`LoadPlan`: one interrupted load is a suspect, two are a failure.** An `adb install` during the GPU
   load used to put the phone on the CPU for the whole version.
 - **A 574×280 test page proves nothing about vision.** The engine upscales it to 1104×528; use the

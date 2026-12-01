@@ -61,7 +61,9 @@ object LoopGuard {
   private const val MAX_PERIOD = 24
 
   /** Where the loop in [text] starts, or null when its end is not a loop. */
-  fun loopStart(text: String): Int? {
+  fun loopStart(text: String): Int? = exactLoop(text) ?: fuzzyLoop(text)
+
+  private fun exactLoop(text: String): Int? {
     if (text.length < WINDOW) return null
     val tail = text.substring(text.length - WINDOW)
     val period = (1..MAX_PERIOD).firstOrNull { p -> (p until tail.length).all { i -> tail[i] == tail[i - p] } }
@@ -69,6 +71,30 @@ object LoopGuard {
     // Walk back to where the repetition began.
     var start = text.length - WINDOW
     while (start > 0 && text[start - 1] == text[start - 1 + period]) start--
+    return start
+  }
+
+  // A loop that wobbles: measured on the phone, a maths answer wrote "\frac{১}{৫} × ৯৮০০ =" for a whole
+  // screen, sometimes as "\frac{১/৫}", so no exact period existed. Ordinary writing almost never reuses
+  // the same 8-character pieces; a loop is made of little else.
+  private const val FUZZY_WINDOW = 400
+  private const val GRAM = 8
+  private const val STEP = 100
+
+  private fun repetitive(s: String): Boolean {
+    val n = s.length - GRAM + 1
+    if (n <= 0) return false
+    val distinct = HashSet<String>(n)
+    for (i in 0 until n) distinct += s.substring(i, i + GRAM)
+    return distinct.size * 4 < n
+  }
+
+  private fun fuzzyLoop(text: String): Int? {
+    if (text.length < FUZZY_WINDOW) return null
+    var start = text.length - FUZZY_WINDOW
+    if (!repetitive(text.substring(start))) return null
+    // Walk back while the window before is still the loop, so the student keeps the real text.
+    while (start - STEP >= 0 && repetitive(text.substring(start - STEP, start - STEP + FUZZY_WINDOW))) start -= STEP
     return start
   }
 }

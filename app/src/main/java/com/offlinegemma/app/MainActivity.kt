@@ -218,6 +218,8 @@ class MainActivity : ComponentActivity() {
       if (root.has("harness")) app.prefs.harness = root.optBoolean("harness")
       // JONAKI_OCR=0 benches the model's own vision with no text reading at all.
       if (root.has("ocr")) Ocr.disabled = !root.optBoolean("ocr", true)
+      // A slow test device (the CPU-only emulator) gets longer time limits; real use never sets it.
+      TestClock.scale = root.optLong("slow", 1L).coerceIn(1L, 10L)
       while (!chat.canSend()) kotlinx.coroutines.delay(500)
       app.prefs.webSearch = root.optBoolean("web", true)
       chat.newChat()
