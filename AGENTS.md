@@ -147,8 +147,15 @@ isolated but doubles KV memory, so it is not used; `ResponseFormat.json` needs `
   web says Saudi Arabia), and option lines the reader garbles beyond matching ("(9) 8 () 4").
   After that: Tesseract reads a two-column option grid column by column (the right column comes after
   the last question), so `PageRows` rebuilds rows from line boxes; and `PageRead.keepNumbers` puts back a
-  question's "100°C" that the answer copied as "10°C". The neutron count is right since. Latest handoff:
+  question's "100°C" that the answer copied as "10°C". The neutron count is right since. Photo handoff:
   `docs/HANDOFF-2026-12-01.md`.
+- **Tool choices and the student's own files (1.0.31).** Each chat has chips above the message box
+  (Web · Study files · Agent · Think, `ChatTools.kt`); every turn reads its own chat's choices
+  (`turnTools`), never the global prefs, which are only the defaults for new chats. The planner sorts
+  a message as `TYPE: CHAT | TASK` first; CHAT does no lookups. Settings → My study files adds the
+  student's own PDF/Word/text files (`MyFiles.kt`, searched with the pack by `Knowledge`; the agent
+  path searches them up front with `Knowledge.searchOwn`). Study passages are numbered with the web
+  sources (`STUDY_URL`). **Latest handoff: `docs/HANDOFF-2026-12-01-tools.md`.**
 - **`LoadPlan`: one interrupted load is a suspect, two are a failure.** An `adb install` during the GPU
   load used to put the phone on the CPU for the whole version.
 - **A 574×280 test page proves nothing about vision.** The engine upscales it to 1104×528; use the
