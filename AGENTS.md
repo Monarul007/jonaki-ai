@@ -138,6 +138,9 @@ isolated but doubles KV memory, so it is not used; `ResponseFormat.json` needs `
   below confidence 70. What is left is mostly the model's own facts (MCQ keys), "10 °C", and readings too
   poor to use. The CPU emulator is too slow for photos (first word > 3 min); `JONAKI_SLOW=4` stretches
   the limits there (`TestClock`), but use the phone.
+  Where `expect` and the study pack disagree, the pack wins (the owner confirmed 2026-12-01: Iqbal for
+  the two-nation theory, 5 emergencies). Each photo question is matched to its pack answer key
+  (`Adjudicator.matches`/`enforceEach`): "honorary" and the camera copy's question 5 went from wrong to right.
 - **`LoadPlan`: one interrupted load is a suspect, two are a failure.** An `adb install` during the GPU
   load used to put the phone on the CPU for the whole version.
 - **A 574×280 test page proves nothing about vision.** The engine upscales it to 1104×528; use the
