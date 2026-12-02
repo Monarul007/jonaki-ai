@@ -21,8 +21,8 @@ android {
         minSdk = 31
         targetSdk = 36
         manifestPlaceholders["appLabel"] = "Jonaki AI"
-        versionCode = 33
-        versionName = "1.0.31"
+        versionCode = 34
+        versionName = "1.0.32"
     }
 
     signingConfigs {
@@ -124,10 +124,13 @@ dependencies {
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // On-device OCR (Bengali + English) for pictures when the model's vision is not loaded.
     // ML Kit and PaddleOCR do not support the Bengali script, so Tesseract is used here.
+    // It also re-reads Latin text (chemical formulas, equations): the mixed pass garbles them
+    // ("CuCl2" -> "00002") so they are read again with the English-only model.
+    //
+    // Google's ML Kit text-recognition used to be here for that second pass and is gone: it cost
+    // 12.3 MB of APK (libmlkit_google_ocr_pipeline.so alone is 11 MB) for a Latin LSTM reader the
+    // English Tesseract model already is, and the eng traineddata was already shipped.
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
-    // Latin text (chemical formulas, equations) read by ML Kit's bundled, offline Latin model;
-    // Tesseract misreads Latin formulas on a Bengali page ("CuCl2" -> "00002").
-    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     testImplementation("junit:junit:4.13.2")
     // Real org.json for JVM tests (Android's copy is only a stub there).

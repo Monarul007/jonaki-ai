@@ -21,6 +21,11 @@ import kotlinx.coroutines.withContext
  * available — CPU-only phones and the x86_64 emulator — the attached photo used to be dropped
  * silently. This gives the chat something to answer from: the text on the page, in Bengali
  * and English. ML Kit and PaddleOCR do not support the Bengali script; Tesseract does.
+ *
+ * Everything here is Tesseract: one mixed `ben+eng` pass for the page, an `eng` pass to fix the
+ * Latin formulas that pass garbles, and a `ben` pass to fix the Bengali words it takes for Latin.
+ * Google's ML Kit Latin recogniser was here too and was removed — 12.3 MB of APK for a reader the
+ * English model already is.
  */
 object Ocr {
   /** Both scripts are read in one pass; the language files ship in assets/tessdata. */
@@ -112,7 +117,7 @@ object Ocr {
         // Read before the Latin pass consumes the iterator; this is the page's own verdict on how
         // well it could read the print, used to warn instead of answering from a bad scan.
         lastConfidence = runCatching { api.meanConfidence() }.getOrDefault(-1)
-        val text = runCatching { latinFromMlKit(context, api, bitmap) }
+        val text = runCatching { latinFromEnglish(context, api, bitmap) }
           .onFailure { android.util.Log.w("Ocr", "Latin re-read failed", it) }
           .getOrNull()?.takeIf { it.isNotBlank() } ?: plain
         bitmap.recycle()
@@ -129,25 +134,51 @@ object Ocr {
 
   /**
    * Tesseract's mixed Bengali+English pass misreads Latin formulas on a Bengali page ("CuCl2" came
-   * out as "00002", "CO2" as "0০02"). Each script goes to the reader built for it: Bengali words stay
-   * Tesseract's, and every word that is not purely Bengali is replaced by what ML Kit's on-device
-   * Latin model read at the same place on the page. A rule about scripts, never a list of words.
-   * Line breaks follow Tesseract's layout.
+   * out as "00002", "CO2" as "0০02"). Each script goes to the reader built for it: the page is read
+   * a second time with the English-only model, and any word that is not purely Bengali is replaced
+   * by what that pass saw in the same place. A rule about scripts, never a list of words.
+   * Line breaks follow the mixed pass's layout.
+   *
+   * This used to be Google's ML Kit Latin recogniser. It cost 12.3 MB of APK for one extra reader
+   * and brought nothing the English model does not already do — both are on-device LSTM readers
+   * trained on Latin script, and the English data was already shipped. Swapping it removed the
+   * whole ML Kit OCR pipeline (`libmlkit_google_ocr_pipeline.so`, 11 MB) and its model assets.
    */
-  private fun latinFromMlKit(context: Context, mixed: TessBaseAPI, bitmap: Bitmap): String {
-    val recognizer = com.google.mlkit.vision.text.TextRecognition.getClient(
-      com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS,
-    )
-    val latin = try {
-      com.google.android.gms.tasks.Tasks.await(
-        recognizer.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap, 0)),
-      )
-    } finally {
-      recognizer.close()
+  private fun latinFromEnglish(context: Context, mixed: TessBaseAPI, bitmap: Bitmap): String {
+    val reader = english ?: TessBaseAPI().also { fresh ->
+      if (!fresh.init(dataDir(context).absolutePath, "eng")) {
+        fresh.recycle()
+        return ""
+      }
+      // Words around, since only per-word boxes are used and the whole page is being re-read.
+      fresh.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
+      english = fresh
     }
-    val elements = latin.textBlocks.flatMap { b -> b.lines.flatMap { l -> l.elements } }
-      .filter { e -> e.boundingBox != null }
-    android.util.Log.i("Ocr", "ML Kit Latin pass:\n" + latin.text)
+    reader.clear()
+    reader.setImage(bitmap)
+    // Recognition has to be forced before the iterator exists: `resultIterator` is null until the
+    // page has actually been read. Calling utF8Text and dropping the result is what makes the
+    // per-word boxes available. (The ML Kit pass did not need this — it returned its own boxes.)
+    runCatching { reader.utF8Text }
+    // Every word box from the English pass, in page order: what each spot on the page reads as in
+    // Latin script. The two passes segment differently, so boxes are matched by centre, exactly as
+    // the ML Kit pass was.
+    val boxes = mutableListOf<Pair<android.graphics.Rect, String>>()
+    runCatching {
+      val it = reader.resultIterator
+      if (it != null) {
+        try {
+          it.begin()
+          do {
+            val w = it.getUTF8Text(TessBaseAPI.PageIteratorLevel.RIL_WORD)?.trim().orEmpty()
+            if (w.isNotEmpty()) boxes += it.getBoundingRect(TessBaseAPI.PageIteratorLevel.RIL_WORD) to w
+          } while (it.next(TessBaseAPI.PageIteratorLevel.RIL_WORD))
+        } finally {
+          it.delete()
+        }
+      }
+    }
+    android.util.Log.i("Ocr", "English pass: ${boxes.size} word boxes")
     val word = TessBaseAPI.PageIteratorLevel.RIL_WORD
     val it = mixed.resultIterator ?: return ""
     val out = StringBuilder()
@@ -162,27 +193,42 @@ object Ocr {
         if (newLine) out.append("\n")
         else if (out.isNotEmpty()) out.append(' ')
         var best = w
-        // A purely Bengali word (Bengali letters/digits and punctuation) is Tesseract's job.
+        // A purely Bengali word (Bengali letters/digits and punctuation) is the mixed pass's job.
         val pureBengali = w.none { c -> c.isLetterOrDigit() && c !in 'ঀ'..'৿' }
         val r = it.getBoundingRect(word)
         if (newLine || lineBoxes.isEmpty()) lineBoxes += android.graphics.Rect(r) else lineBoxes.last().union(r)
-        // ML Kit words whose centre lies inside this word's box (the two readers split differently).
-        val match = elements.filter { e -> r.contains(e.boundingBox!!.centerX(), e.boundingBox!!.centerY()) }
-        val e = match.joinToString(" ") { m -> m.text }
-        // Symbols (→, +, =) belong to no script; the Latin reader reads them, so its reading wins.
-        // Only where Tesseract saw no Bengali letter (a lone "৯" there is a misread arrow; "(ক)" is not).
+        // English words whose centre lies inside this word's box (the two readers split differently).
+        val e = boxes.filter { (b, _) -> r.contains(b.centerX(), b.centerY()) }
+          .joinToString(" ") { (_, text) -> text }
+        // Symbols (→, +, =) belong to no script; the English reader reads them, so its reading wins.
+        // Only where the mixed pass saw no Bengali letter (a lone "৯" there is a misread arrow).
         val symbolsOnly = e.isNotBlank() && e.none { c -> c.isLetterOrDigit() } &&
           w.none { c -> c.isLetter() && c in 'ঀ'..'৿' }
         val hasLatinLetter = w.any { c -> c.isLetter() && c.code < 0x250 }
         if (hasLatinLetter && e.isBlank()) {
-          // Tesseract saw Latin letters where the Latin reader saw no text at all: it is a Bengali
-          // word misread as Latin ("কেন" -> "CHA"). Read that spot again in Bengali only.
-          val bn = bengaliWord(context, bitmap, r)
-          if (bn.isNotBlank() && bn.any { c -> c in 'ঀ'..'৿' }) { best = bn; swapped++ }
-          android.util.Log.d("Ocr", "word '$w' has no Latin text -> bengali '$bn'")
+          // The mixed pass saw Latin letters where the English pass saw no text at all: it is a
+          // Bengali word misread as Latin ("কেন" -> "CHA"). Read that spot again in Bengali only.
+          // Only for a word that is ALL Latin — a Bengali word with a stray Latin letter in it is
+          // the mixed pass's own reading and must not be replaced. Tesseract's English pass covers
+          // several words in one box, so `e.isBlank()` also fires on Bengali text it simply did not
+          // recognise; the all-Latin test keeps those out.
+          val allLatin = w.none { c -> c in 'ঀ'..'৿' }
+          if (allLatin) {
+            val bn = bengaliWord(context, bitmap, r)
+            if (bn.isNotBlank() && bn.any { c -> c in 'ঀ'..'৿' }) { best = bn; swapped++ }
+            android.util.Log.d("Ocr", "word '$w' has no English text -> bengali '$bn'")
+          }
         } else if (!pureBengali || symbolsOnly) {
-          if (e.isNotBlank() && e != w && e.none { c -> c in 'ঀ'..'৿' }) { best = e; swapped++ }
-          android.util.Log.d("Ocr", "word '$w' vs latin '$e' -> '$best'")
+          // Only replace when the English reading is a genuinely Latin word. Tesseract's English
+          // model segments the page far more coarsely than ML Kit did, so its box often covers
+          // several Bengali words and returns nonsense like "APM" — which then overwrote the
+          // correct Bengali "বিক্রিয়ায়". Requiring the replacement to have Latin letters AND no
+          // Bengali stops that: a reading that cannot be Latin is not used.
+          val okEnglish = e.isNotBlank() && e != w &&
+            e.none { c -> c in 'ঀ'..'৿' } &&
+            e.any { c -> c.isLetter() && c.code < 0x250 }
+          if (okEnglish) { best = e; swapped++ }
+          android.util.Log.d("Ocr", "word '$w' vs english '$e' -> '$best'")
         }
         out.append(best)
       } while (it.next(word))
@@ -210,13 +256,11 @@ object Ocr {
     return numberLines(rows.joinToString("\n") { it.text }.trim())
   }
 
-  /**
-   * Tags every line of the page with its position: [Line 1], [Line 2], … Printed numbering such as
-   * (ii) or 2. is small and every reader tried misread it (ours and banglaocr.com both turned "(ii)"
-   * into "(i)"), so the model gets a reliable position for each line as well. Nothing about the
-   * line's content is judged; the printed text stays as it was read.
-   */
+  /** The Bengali-only reader, used to re-read one word the mixed pass took for Latin. */
   private var bengali: TessBaseAPI? = null
+
+  /** The English-only reader, used to re-read Latin formulas the mixed pass garbled. */
+  private var english: TessBaseAPI? = null
 
   /** One word box read by the Bengali-only model. */
   private fun bengaliWord(context: Context, bitmap: Bitmap, r: android.graphics.Rect): String {
@@ -240,6 +284,12 @@ object Ocr {
     }
   }
 
+  /**
+   * Tags every line of the page with its position: [Line 1], [Line 2], … Printed numbering such as
+   * (ii) or 2. is small and every reader tried misread it (ours and banglaocr.com both turned "(ii)"
+   * into "(i)"), so the model gets a reliable position for each line as well. Nothing about the
+   * line's content is judged; the printed text stays as it was read.
+   */
   internal fun numberLines(text: String): String {
     var n = 0
     return text.lines().filter { it.isNotBlank() }.joinToString("\n") { line -> "[Line ${++n}] ${line.trim()}" }

@@ -12,6 +12,7 @@ Usage:
 
 import argparse
 import gzip
+import html
 import json
 import math
 import os
@@ -20,6 +21,10 @@ import sys
 from collections import Counter, defaultdict
 
 DATA = r"D:\ShikkhaSathi\data"
+
+# The bdniyog.com scrape (185 job-exam papers) lives beside this project, not in the
+# ShikkhaSathi folders. It is an optional fourth source: absent -> today's pack exactly.
+BDNIYOG = os.environ.get("JONAKI_BDNIYOG") or r"E:\AI\litert-lm\Jonaki\bdniyogscrape\data\exams"
 
 CHUNK_MAX = 1100          # characters per passage
 CHUNK_MIN = 40
@@ -61,6 +66,28 @@ def norm(text):
     return re.sub(r"\s+", " ", text or "").strip()
 
 
+_TAGS = re.compile(r"<[^>]+>")
+_KEY_STRIP = re.compile(r"[\s\u200b-\u200f\"'“”‘’.,;:!?()\[\]{}—–\-।॥/\\]+")
+
+
+def strip_html(text):
+    """Plain text from the site's question/answer HTML fragments."""
+    text = re.sub(r"<br\s*/?>", "\n", text or "", flags=re.I)
+    text = re.sub(r"</(?:p|div|li|tr|h[1-6])>", " ", text, flags=re.I)
+    return html.unescape(_TAGS.sub(" ", text))
+
+
+def stem_key(text):
+    """Cross-source identity of a question: digits folded, punctuation and spacing dropped.
+
+    bdniyog and uttoron both carry the BCS 10th-50th preliminaries. Without this key the
+    merged pack would hold the same question twice, once with an explanation and once
+    without. The first source to add a stem wins, so the explained copy survives.
+    """
+    text = ascii_digits(norm(strip_html(text)).lower())
+    return _KEY_STRIP.sub("", text)[:180]
+
+
 # The packs mix Bengali and ASCII digits ("৩৫তম" vs "35th"). Indexing both forms as ASCII
 # is what lets a Bengali numeral query find an English-numbered paper.
 DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
@@ -93,13 +120,28 @@ class Pack:
     def __init__(self):
         self.chunks = []
         self.sources = Counter()
+        self.seen_keys = set()
 
-    def add(self, source, title, text):
+    def add(self, source, title, text, key=None):
         text = norm(text)
         if len(text) < CHUNK_MIN:
             return
+        if key:
+            if key in self.seen_keys:
+                return
+            self.seen_keys.add(key)
         self.chunks.append({"s": source, "t": norm(title)[:160], "x": text[:CHUNK_MAX]})
         self.sources[source] += 1
+
+    def claim(self, key):
+        """Reserve a question's stem without dropping the passage.
+
+        The existing sources must keep every passage (a question repeated across two papers
+        belongs to both, and that is what they have always produced), but bdniyog's copy of
+        the same question should be skipped later.
+        """
+        if key:
+            self.seen_keys.add(key)
 
 
 # ---------------------------------------------------------------- sources
@@ -126,6 +168,7 @@ def load_biddabari(pack):
             if ans and q.get("correctIndex") is not None:
                 lines.append(f"উত্তর: {norm(ans)}")
             pack.add("biddabari", paper, "\n".join(lines))
+            pack.claim(stem_key(q.get("question")))
 
 
 def load_uttoron(pack):
@@ -152,6 +195,56 @@ def load_uttoron(pack):
             if exp:
                 lines.append(f"ব্যাখ্যা: {exp[:420]}")
             pack.add("uttoron", paper, "\n".join(lines))
+            pack.claim(stem_key(q.get("question")))
+
+
+LABELS = "কখগঘ"
+
+
+def load_bdniyog(pack, root):
+    """The bdniyog.com scrape: every paper under <root>/<org>/<slug>.json.
+
+    MCQs carry four labelled options and a key letter; written items carry a model answer
+    instead. Both become passages, so the same corpus serves chat search and exam mode.
+    Questions already present from uttoron/biddabari are skipped by stem key.
+    """
+    if not root or not os.path.isdir(root):
+        return
+    for org in sorted(os.listdir(root)):
+        od = os.path.join(root, org)
+        if not os.path.isdir(od):
+            continue
+        for name in sorted(os.listdir(od)):
+            if not name.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(od, name), encoding="utf-8") as fh:
+                    doc = json.load(fh)
+            except (OSError, ValueError) as e:
+                print(f"  skip {org}/{name}: {e}")
+                continue
+            exam = doc.get("exam") or {}
+            paper = norm(exam.get("title")) or name
+            for q in doc.get("questions") or []:
+                text = norm(strip_html(q.get("question_text") or q.get("question_html")))
+                if not text:
+                    continue
+                opts = [norm(strip_html(o.get("text") or o.get("text_html")))
+                        for o in (q.get("options") or [])]
+                lines = [f"প্রশ্ন: {text}"]
+                if len(opts) == 4:
+                    lines.append("  ".join(f"{k}) {v}" for k, v in zip(LABELS, opts)))
+                if q.get("is_written"):
+                    answer = norm(strip_html(q.get("written_answer_html")))
+                else:
+                    correct = norm(q.get("correct_option"))
+                    answer = opts[LABELS.index(correct)] if correct in LABELS and len(opts) == 4 else ""
+                if answer:
+                    lines.append(f"উত্তর: {answer}")
+                exp = norm(strip_html(q.get("explanation_html")))
+                if exp:
+                    lines.append(f"ব্যাখ্যা: {exp[:420]}")
+                pack.add("bdniyog", paper, "\n".join(lines), key=stem_key(text))
 
 
 SUBJECT_BN = {
@@ -246,6 +339,8 @@ def encode(kept):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="knowledge.pack")
+    ap.add_argument("--bdniyog", default=BDNIYOG,
+                    help="bdniyog scrape data/exams dir (empty string disables it)")
     ap.add_argument("--stats", action="store_true")
     args = ap.parse_args()
 
@@ -259,6 +354,11 @@ def main():
         before = len(pack.chunks)
         fn(pack)
         print(f"{label:16} +{len(pack.chunks) - before:5} chunks")
+
+    if args.bdniyog:
+        before = len(pack.chunks)
+        load_bdniyog(pack, args.bdniyog)
+        print(f"{'bdniyog':16} +{len(pack.chunks) - before:5} chunks")
 
     # Identical passages (papers re-scraped, repeated headers) carry no extra value.
     seen, unique = set(), []

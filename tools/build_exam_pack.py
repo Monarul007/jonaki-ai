@@ -16,6 +16,7 @@ Usage:
 
 import argparse
 import gzip
+import html
 import json
 import os
 import re
@@ -25,6 +26,10 @@ DATA = r"D:\ShikkhaSathi\data"
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_OUT = os.path.join(HERE, "..", "app", "src", "main", "assets", "exam.pack")
 
+# The bdniyog.com scrape (185 papers: BCS, NTRCA, primary teacher, ministries, banks) is an
+# optional extra source. Absent -> the pack is exactly what it was before.
+BDNIYOG = os.environ.get("JONAKI_BDNIYOG") or r"E:\AI\litert-lm\Jonaki\bdniyogscrape\data\exams"
+
 # The study files record whether a paper deducts marks (negativeMarking) but not how long it
 # runs. These are the conventional times for each examination, not scraped values.
 MINUTES = {"NTRCA": 60, "BCS": 120}
@@ -32,7 +37,18 @@ DEFAULT_MINUTES = 60
 
 CATEGORY = {"NTRCA": "ntrca", "BCS": "bcs"}
 
+# bdniyog's org slugs -> the categories the app shows. Everything that is not BCS, NTRCA or
+# a primary-teacher paper is a ministry/directorate/bank job, shown together as "govt".
+ORG_CATEGORY = {"bcs": "bcs", "ntrca": "ntrca", "mopme": "primary"}
+BDN_CATEGORY = "govt"
+BDN_MINUTES = {"bcs": 120, "ntrca": 60, "primary": 80}
+BDN_NEGATIVE = {"bcs": 0.5, "primary": 0.25}
+
 BENGALI = re.compile(r"[\u0980-\u09FF]")
+
+_TAGS = re.compile(r"<[^>]+>")
+_KEY_STRIP = re.compile(r"[\s\u200b-\u200f\"'“”‘’.,;:!?()\[\]{}—–\-।॥/\\]+")
+_LABELS = "কখগঘ"
 
 # Page furniture that the source site's scraper left inside a handful of explanations: the
 # academy's promo block, then its analytics and Cloudflare bootstrapping as literal script text.
@@ -58,6 +74,31 @@ def clean_text(text):
 
 def norm(text):
     return re.sub(r"\s+", " ", text or "").strip()
+
+
+_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+
+
+def strip_html(text):
+    """Plain text from the site's question/answer HTML fragments."""
+    text = re.sub(r"<br\s*/?>", "\n", text or "", flags=re.I)
+    text = re.sub(r"</(?:p|div|li|tr|h[1-6])>", " ", text, flags=re.I)
+    return html.unescape(_TAGS.sub(" ", text))
+
+
+def stem_key(text):
+    """Cross-source identity of a question (see build_knowledge_pack.stem_key).
+
+    uttoron and bdniyog both carry the BCS preliminaries; the keyed stem is what lets the
+    bdniyog questions that already exist be dropped instead of duplicated.
+    """
+    text = norm(strip_html(text)).translate(_DIGITS).lower()
+    return _KEY_STRIP.sub("", text)[:180]
+
+
+def year_of(date):
+    match = re.search(r"(19|20)\d{2}", str(date or ""))
+    return int(match.group()) if match else None
 
 
 def minutes_for(group, count):
@@ -140,6 +181,113 @@ def load_papers(root, group):
     return out
 
 
+def load_bdniyog_papers(root, seen_stems):
+    """Every answerable MCQ in the scrape, minus the ones the earlier sources already carry.
+
+    A paper is skipped whole when most of it is already present (the uttoron/biddabari BCS
+    overlap); a paper with a minority of duplicates keeps only its new questions. The counts
+    are printed so the merge can be judged rather than trusted.
+    """
+    out = []
+    if not root or not os.path.isdir(root):
+        return out
+    skipped, dropped = 0, 0
+    for org in sorted(os.listdir(root)):
+        od = os.path.join(root, org)
+        if not os.path.isdir(od):
+            continue
+        for name in sorted(os.listdir(od)):
+            if not name.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(od, name), encoding="utf-8") as fh:
+                    doc = json.load(fh)
+            except (OSError, ValueError) as e:
+                print(f"  skip {org}/{name}: {e}")
+                continue
+            exam = doc.get("exam") or {}
+            title = norm(exam.get("title")) or name
+            slug = norm(exam.get("slug")) or os.path.splitext(name)[0]
+            # The BCS papers are filed under several org slugs (bcs, bpsc), so the title and
+            # slug are the reliable signal, not the folder.
+            if org in ORG_CATEGORY:
+                category = ORG_CATEGORY[org]
+            elif "bcs" in slug.lower() or "বিসিএস" in title:
+                category = "bcs"
+            else:
+                category = BDN_CATEGORY
+            fresh, overlap, local = [], 0, set()
+            for q in doc.get("questions") or []:
+                item = clean_bdniyog(q)
+                if not item:
+                    continue
+                key = stem_key(item["text"])
+                if key in seen_stems or key in local:
+                    overlap += 1
+                else:
+                    local.add(key)
+                    fresh.append((key, item))
+            total = len(fresh) + overlap
+            if not total:
+                continue
+            if overlap and overlap * 5 >= total * 3:   # 60% or more already present
+                skipped += 1
+                continue
+            dropped += overlap
+            if len(fresh) < 5:
+                continue
+            for key, _item in fresh:
+                seen_stems.add(key)
+            items = [item for _key, item in fresh]
+            for i, q in enumerate(items, 1):
+                q["n"] = i
+            subjects = {}
+            for q in items:
+                subjects[q["subject"]] = subjects.get(q["subject"], 0) + 1
+            count = len(items)
+            out.append({
+                "id": f"bdn-{org}-{slug}",
+                "title": title,
+                "titleBn": title,
+                "category": category,
+                "group": category.upper(),
+                "year": year_of(exam.get("date")),
+                "date": exam.get("date"),
+                "source_file": slug,
+                "durationMinutes": BDN_MINUTES.get(category) or max(30, min(180, count)),
+                "negative": BDN_NEGATIVE.get(category, 0.0),
+                "subjects": [{"name": k, "count": v} for k, v in subjects.items()],
+                "questions": items,
+            })
+    print(f"  bdniyog: {len(out)} papers kept, {skipped} skipped as duplicates, "
+          f"{dropped} duplicate questions dropped")
+    return out
+
+
+def clean_bdniyog(question):
+    """One scraped MCQ in the app's shape, or None when it cannot be answered."""
+    if question.get("is_written"):
+        return None
+    options = [norm(strip_html(o.get("text") or o.get("text_html")))
+               for o in (question.get("options") or [])]
+    if len(options) != 4 or any(not o for o in options):
+        return None
+    correct = norm(question.get("correct_option"))
+    if correct not in _LABELS:
+        return None
+    text = norm(strip_html(question.get("question_text") or question.get("question_html")))
+    if not text:
+        return None
+    subject = norm(question.get("subject_name")) or ("সাধারণ" if BENGALI.search(text) else "General")
+    return {
+        "subject": subject,
+        "text": text,
+        "options": options,
+        "answer": _LABELS.index(correct),
+        "explain": clean_text(strip_html(question.get("explanation_html"))) or None,
+    }
+
+
 def disambiguate(papers):
     """Two files can carry the same title - the 48th BCS is split into general, medical and
     dental parts, all titled "48th BCS". In a list that reads as the same exam three times,
@@ -165,12 +313,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=DEFAULT_OUT)
     ap.add_argument("--data", default=DATA)
+    ap.add_argument("--bdniyog", default=BDNIYOG,
+                    help="bdniyog scrape data/exams dir (empty string disables it)")
     ap.add_argument("--stats", action="store_true")
     args = ap.parse_args()
 
     papers = []
     papers += load_papers(os.path.join(args.data, "personal-study", "biddabari"), "NTRCA")
     papers += load_papers(os.path.join(args.data, "personal-study", "uttoron"), "BCS")
+    if args.bdniyog:
+        seen = {stem_key(q["text"]) for p in papers for q in p["questions"]}
+        papers += load_bdniyog_papers(args.bdniyog, seen)
     disambiguate(papers)
 
     # Exam ids must be unique: the two folders have separate naming, but a clash would make

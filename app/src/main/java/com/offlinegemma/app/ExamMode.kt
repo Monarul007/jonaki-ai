@@ -282,13 +282,25 @@ private fun SectionLabel(text: String) {
 private fun categoryLabel(c: String, bengali: Boolean): String = when (c) {
   "bcs" -> if (bengali) "বিসিএস" else "BCS"
   "ntrca" -> if (bengali) "এনটিআরসিএ" else "NTRCA"
+  "primary" -> if (bengali) "প্রাথমিক" else "Primary"
+  "govt" -> if (bengali) "সরকারি চাকরি" else "Government job"
   else -> if (bengali) "অন্যান্য" else "Other"
+}
+
+/** Latin badge inside the paper's tile; kept short so every category fits the 46 dp box. */
+private fun categoryBadge(c: String): String = when (c) {
+  "bcs" -> "BCS"
+  "ntrca" -> "NTRCA"
+  "primary" -> "PRIMARY"
+  else -> "GOVT"
 }
 
 /** Accent per category, so a long list of papers is scannable at a glance. */
 private fun categoryTint(c: String): Color = when (c) {
   "bcs" -> Brand.Indigo
   "ntrca" -> Brand.Teal
+  "primary" -> Color(0xFFC77D2B)
+  "govt" -> Color(0xFF6C7A89)
   else -> Color(0xFFE0A94A)
 }
 
@@ -448,7 +460,7 @@ private fun PaperCard(p: ExamPaper, bengali: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
       ) {
         Text(
-          if (p.category == "bcs") "BCS" else "NTRCA",
+          categoryBadge(p.category),
           style = MaterialTheme.typography.labelSmall,
           fontSize = if (p.category == "bcs") 12.sp else 9.sp,
           color = tint,

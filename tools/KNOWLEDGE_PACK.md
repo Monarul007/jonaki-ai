@@ -21,8 +21,17 @@ Sources (only these, as chosen):
 | `personal-study/bpsc-written` | all OCR `.txt` (PDFs excluded) |
 | `personal-study/nctb-chemistry-9-10/ocr/book.normalized.ascii.txt` | the whole textbook |
 | `personal-study/uttoron` | all question JSON |
+| `bdniyogscrape/data/exams` (`--bdniyog`, on by default) | all 185 scraped papers |
 
-Current output: **9 731 passages · 3.31 M characters · 2.5 MB gzipped**.
+Current output: **18 903 passages · 4.89 M characters · 3.60 MB gzipped**.
+Without the bdniyog source (`--bdniyog ""`) it is the previous **9 731 passages · 3.31 M
+characters · 2.48 MB gzipped**.
+
+The bdniyog scrape overlaps uttoron/biddabari on BCS and some NTRCA papers. Passages are
+deduped by a normalized question stem (digits folded, punctuation and spacing dropped); the
+existing sources are read first, so their copies — which carry the explanations — win and
+bdniyog contributes only its 9 172 new passages (BCS written answers, primary-teacher papers,
+ministries, banks). Prose sources (bpsc OCR, the chemistry book) are untouched.
 
 Each passage is a question with its four options and answer, or a ~1 100-character
 window of a book/paper. Text is tokenised with the same rules the phone uses (Latin
@@ -65,9 +74,21 @@ python tools/build_exam_pack.py            # -> app/src/main/assets/exam.pack
 python tools/build_exam_pack.py --stats    # list every paper
 ```
 
-Sources: the same `personal-study/biddabari` (NTRCA) and `personal-study/uttoron` (BCS) folders.
+Sources: the same `personal-study/biddabari` (NTRCA) and `personal-study/uttoron` (BCS) folders,
+plus the bdniyog scrape (`--bdniyog`, on by default).
 
-Current output: **81 papers · 9,030 questions · 5,027 with an explanation (56%) · 1.30 MB gzipped**.
+Current output: **217 papers · 16,637 questions · 6,579 with an explanation (40%) · 1.91 MB gzipped**.
+Without the bdniyog source (`--bdniyog ""`) it is the previous **81 papers · 9,030 questions ·
+5,027 with an explanation (56%) · 1.30 MB gzipped**.
+
+bdniyog contributes 136 papers / 7,607 questions after dedupe: a paper whose questions are
+mostly already present (the uttoron BCS overlap) is skipped whole — 35 papers — and a partly
+duplicated paper keeps only its new questions (2,802 duplicates dropped). Its categories are
+`bcs`, `ntrca`, `primary` (mopme primary/head-teacher, 80-minute papers) and `govt` (ministries,
+directorates, banks, 1 minute per question clamped 30–180). Marking follows the real rules:
+BCS 0.5, primary 0.25, everything else 0. The explained share falls because bdniyog's site
+publishes an explanation for only ~14% of its questions — that is a source limitation.
+
 
 Format (`version 1`):
 
