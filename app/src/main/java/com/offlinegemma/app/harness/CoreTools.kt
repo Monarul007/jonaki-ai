@@ -38,7 +38,7 @@ class StudySearchTool(private val app: Context) : JonakiTool {
     // Numbered in the turn's one SourceBook, like web results: unnumbered study passages left the
     // model citing a web page's [1] for a fact it took from the student's own file.
     val body = hits.joinToString("\n\n") { h ->
-      val n = ctx.sources.number(Source("${h.title.ifBlank { h.source }} (${h.source})", ChatController.STUDY_URL + h.source + "/" + h.text.hashCode()))
+      val n = ctx.sources.number(Source(Knowledge.displayTitle(h), ChatController.STUDY_URL + h.source + "/" + h.text.hashCode()))
       "[$n] ${h.title}: ${h.text.take(700)}"
     }
     return ToolResult(

@@ -35,13 +35,16 @@ object PromptBuilder {
     append(GemmaEngine.SYSTEM).append("\n\n")
     append("How you work: you can call tools, and you decide when. ")
     if (studyAllowed) {
-      append("Use study_search first for any question that asks for a fact: exam, textbook and Bangladesh questions, ")
-      append("and anything the student's own files may cover. ")
+      append("The study files — the offline knowledge pack (BCS, NTRCA, primary-teacher and ministry ")
+      append("exam papers, textbooks) and the student's own added files — are searched for you before ")
+      append("every reply; the best passages appear in my message. If one of them states the answer, ")
+      append("use it and cite its number. Call study_search only when you need a different query or ")
+      append("the passages do not cover the question. ")
       // Without the names the model had no idea the student's files existed: asked about a person in
       // the résumé the student had added, it answered "I do not have information" without searching.
       if (ownFiles.isNotEmpty()) {
         append("The study files include the student's own files: ${ownFiles.take(12).joinToString(", ")}. ")
-        append("A question about anything in them must be searched with study_search before you answer. ")
+        append("A question about anything in them must be answered from the passages provided, or searched with study_search. ")
       }
     }
     append(if (online && webAllowed) "Use web_search for current facts (people in office, news, prices, results) and cite results like [1]. " +

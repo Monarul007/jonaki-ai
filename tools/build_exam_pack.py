@@ -171,6 +171,10 @@ def load_papers(root, group):
             "group": group,
             "year": exam.get("year"),
             "date": exam.get("date"),
+            "organization": group,
+            "code": group,
+            "grade": "",
+            "kind": "mcq",
             "source_file": os.path.splitext(name)[0],
             "durationMinutes": minutes_for(group, len(questions)),
             "negative": negative_for(doc),
@@ -253,6 +257,10 @@ def load_bdniyog_papers(root, seen_stems):
                 "group": category.upper(),
                 "year": year_of(exam.get("date")),
                 "date": exam.get("date"),
+                "organization": norm(exam.get("org_name")) or org,
+                "code": org.upper(),
+                "grade": norm(exam.get("grade")),
+                "kind": norm(exam.get("type")) or "mcq",
                 "source_file": slug,
                 "durationMinutes": BDN_MINUTES.get(category) or max(30, min(180, count)),
                 "negative": BDN_NEGATIVE.get(category, 0.0),
@@ -362,11 +370,26 @@ def main():
     with gzip.open(args.out, "wb", compresslevel=9) as fh:
         fh.write(raw)
 
+    # The browser screen filters by organisation, grade, date and type, which the compact pack
+    # index does not carry. A separate small asset keeps the pack format unchanged (no re-import
+    # needed) and the app ignores it when it is missing.
+    meta = {
+        "version": 1,
+        "papers": {p["id"]: {
+            "o": p.get("organization", ""), "c": p.get("code", ""), "g": p.get("grade", ""),
+            "k": p.get("kind", "mcq"), "d": p.get("date") or "",
+        } for p in papers},
+    }
+    meta_path = os.path.join(os.path.dirname(os.path.abspath(args.out)), "exam_meta.json")
+    with open(meta_path, "w", encoding="utf-8") as fh:
+        json.dump(meta, fh, ensure_ascii=False, separators=(",", ":"))
+
     total = sum(len(p["questions"]) for p in papers)
     explained = sum(1 for p in papers for q in p["questions"] if q["explain"])
     print(f"papers   {len(papers)}")
     print(f"questions {total}")
     print(f"explained {explained} ({100.0 * explained / max(total, 1):.0f}%)")
+    print(f"meta     {len(meta['papers'])} papers -> {os.path.basename(meta_path)}")
     print(f"json     {len(raw) / 1e6:.2f} MB")
     print(f"pack     {os.path.getsize(args.out) / 1e6:.2f} MB  -> {args.out}")
     if args.stats:

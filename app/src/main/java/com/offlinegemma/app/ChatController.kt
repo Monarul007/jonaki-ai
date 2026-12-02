@@ -813,31 +813,63 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       studyAllowed = turnTools.study,
       ownFiles = if (turnTools.study) MyFiles.list(app).map { it.name } else emptyList(),
     )
-    // The student's own files are looked up by the app, not left to the model. Measured on the phone:
+    // The study files are looked up by the app, not left to the model. Measured on the phone:
     // asked about a person in the resume the student had just added, E2B answered "I do not have
-    // information" without calling study_search, even when the prompt named the file. Only the
-    // student's own files are searched here, with the same word rules as study_search (a passage
-    // must share at least two of the question's words), so a greeting brings nothing in.
-    val ownHits = if (turnTools.study && images.isEmpty()) {
+    // information" without calling study_search, even when the prompt named the file — and a plain
+    // exam question was answered from memory, wrongly, with the pack sitting right there. Both
+    // sources are searched: the offline knowledge pack (exam papers, textbooks) and the files the
+    // student added. Own files are searched separately because in the whole pack their passages can
+    // lose to thousands of exam passages sharing a common word; the best of each are interleaved so
+    // neither source can be crowded out.
+    val studyHits = if (turnTools.study && images.isEmpty()) {
       kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        runCatching { Knowledge.searchOwn(app, asked.take(400), 3) }.getOrDefault(emptyList())
+        runCatching {
+          val q = asked.take(400)
+          // Meaning search first: its index covers the pack and the student's own files together,
+          // so it is the fast, single lookup over both. BM25 is the fallback until that index has
+          // been built (a fresh pack indexes in the background) — never a second opinion after the
+          // semantic gate rejected everything.
+          val semantic = if (Semantic.isReady) {
+            Semantic.search(app, q, KNOWLEDGE_PASSAGES).map { it.passage }
+          } else null
+          if (!semantic.isNullOrEmpty()) return@runCatching semantic
+          val own = Knowledge.searchOwn(app, q, 2)
+          val pack = Knowledge.search(app, q, 2)
+          val merged = mutableListOf<Knowledge.Passage>()
+          val seen = HashSet<String>()
+          for (i in 0 until 2) {
+            for (h in listOfNotNull(own.getOrNull(i), pack.getOrNull(i))) {
+              if (seen.add(h.text)) merged += h
+            }
+          }
+          merged.take(KNOWLEDGE_PASSAGES)
+        }.getOrDefault(emptyList())
       }
     } else emptyList()
-    val ownBlock = if (ownHits.isEmpty()) "" else buildString {
-      append("[Passages from the student's own study files that may answer this. Use one only if it ")
-      append("states what was asked, and cite it by its number like [1]; otherwise ignore them.]\n")
-      ownHits.forEach { h ->
-        val n = ctx.sources.number(Source("${h.title} (${h.source})", STUDY_URL + h.source + "/" + h.text.hashCode()))
+    val studyBlock = if (studyHits.isEmpty()) "" else buildString {
+      append("[Passages found in the study files — the offline knowledge pack and the student's own ")
+      append("added files — that may answer this. If one of them states the answer, answer from it ")
+      append("and cite it by its number like [1]; otherwise ignore them.]\n")
+      studyHits.forEach { h ->
+        val n = ctx.sources.number(Source(Knowledge.displayTitle(h), STUDY_URL + h.source + "/" + h.text.hashCode()))
         append("\n[$n] ${h.title}:\n").append(h.text.take(KNOWLEDGE_CHARS)).append("\n")
       }
     }
-    if (ownHits.isNotEmpty()) {
-      update(answerId, target) { it.copy(tools = it.tools + ToolUse("knowledge", MyFiles.SOURCE, true, ownHits.first().text.take(400))) }
-      AgentTrace.note("RETRIEVE", "${ownHits.size} passage(s) from the student's own files for '${asked.take(80)}'")
+    if (studyHits.isNotEmpty()) {
+      val where = studyHits.map { it.source }.distinct().joinToString(", ")
+      update(answerId, target) { it.copy(tools = it.tools + ToolUse("knowledge", where, true, studyHits.first().text.take(400))) }
+      AgentTrace.note("RETRIEVE", "${studyHits.size} passage(s) from $where for '${asked.take(80)}'")
     }
+    // The question's analysis (importance, difficulty, how often it was asked) travels with the
+    // pack. Shown under an answer that came from the study files, so a past-paper answer also says
+    // how much that question matters. Two at most: the same question recurs across exams.
+    val facts = studyHits.mapNotNull { it.fact }
+      .distinctBy { "${it.importanceLabel}|${it.difficulty}|${it.totalExams}|${it.exams.firstOrNull()}" }
+      .take(2)
+    if (facts.isNotEmpty()) update(answerId, target) { it.copy(facts = facts) }
     val userText = buildString {
       append(modelText)
-      if (ownBlock.isNotBlank()) append("\n\n").append(ownBlock)
+      if (studyBlock.isNotBlank()) append("\n\n").append(studyBlock)
       if (ocrText.isNotBlank()) {
         append("\n\n[Text read from the attached photo. Use read_page for exact [Line N] lines.]\n")
         append(ocrText.take(1500))
@@ -1226,7 +1258,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
                 append("— if a source disagrees, the study-file answer wins.\n")
               }
               hits.forEach { h ->
-                numbered.add(Source("${h.title.ifBlank { h.source }} (${h.source})", STUDY_URL + h.source + "/" + h.text.hashCode()))
+                numbered.add(Source(Knowledge.displayTitle(h), STUDY_URL + h.source + "/" + h.text.hashCode()))
                 append("\n[${numbered.size}] <${h.source} · ${h.title}>\n")
                 append(h.text.take(KNOWLEDGE_CHARS))
                 append("\n")

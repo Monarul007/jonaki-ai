@@ -233,12 +233,13 @@ object Semantic {
     val keys = LongArray(total) { hashOf(index[it].text) }
     val all = FloatArray(total * size)
     val done = BooleanArray(total)
-    // 1. An interrupted run of this exact pack continues where it stopped.
-    val start = loadPartial(context, packStamp, size, total, keys, all)
-    if (start > 0) for (i in 0 until start) done[i] = true
+    // 1. An interrupted run continues where it stopped. Matching is by text hash, not position, so
+    //    finishing survives the corpus *changing* — adding a file, or removing the student's own
+    //    files, used to alter the total and silently throw away every vector already computed.
+    val restored = loadPartial(context, size, keys, all, done)
     // 2. Anything whose text has not changed keeps its vector. Adding a few resources to the pack
     //    then costs only the new passages instead of another full pass over all of them.
-    else {
+    if (restored == 0) {
       val old = loadStore(context, size)
       if (old != null) {
         val at = HashMap<Long, Int>(old.hashes.size * 2)
@@ -254,7 +255,7 @@ object Semantic {
     progress = known to total
     Log.i(TAG, "indexing $total passages with $size dimensions ($known already known)")
     val started = System.currentTimeMillis()
-    for (n in start until total) {
+    for (n in 0 until total) {
       if (done[n]) continue
       val v = embed(DOC_PREFIX + index[n].text)
       if (v.size != size) return false
@@ -300,26 +301,40 @@ object Semantic {
     }.onFailure { Log.w(TAG, "could not save the checkpoint", it) }
   }
 
-  /** How many vectors the checkpoint holds for this pack/model/chunking; 0 when it does not fit. */
-  private fun loadPartial(context: Context, packStamp: Long, d: Int, total: Int, keys: LongArray, into: FloatArray): Int {
+  /**
+   * Fills [done] / [into] from an interrupted run, matching texts by hash so it still helps when the
+   * corpus has changed size. Returns how many vectors were restored.
+   *
+   * This used to check the stored `total` and discard the whole file on a mismatch. The total is not
+   * part of a passage's identity: removing one of the student's own files changed it and a 20%
+   * finished index silently started again from 0. Each entry is verified against the current corpus,
+   * and an entry whose text is gone is simply skipped.
+   */
+  private fun loadPartial(context: Context, d: Int, keys: LongArray, into: FloatArray, done: BooleanArray): Int {
     val f = partialFile(context)
     if (!f.isFile) return 0
     return runCatching {
       DataInputStream(BufferedInputStream(GZIPInputStream(f.inputStream().buffered()))).use { input ->
         if (input.readInt() != PARTIAL_MAGIC || input.readInt() != VERSION) return 0
         input.readLong() // pack stamp: the per-entry hashes below prove the checkpoint is current
-        if (input.readInt() != d || input.readInt() != total) return 0
-        val done = input.readInt()
-        if (done <= 0 || done > total) return 0
-        // Read aside and only keep it when every hash matches: a stale checkpoint must not leave
-        // some vectors of an older pack mixed into the new index.
-        val tmp = FloatArray(done * d)
-        for (i in 0 until done) {
-          if (input.readLong() != keys[i]) return 0
-          for (j in 0 until d) tmp[i * d + j] = input.readFloat()
+        if (input.readInt() != d) return 0
+        input.readInt() // stored total: informational, the corpus may since have changed size
+        val stored = input.readInt()
+        if (stored <= 0) return 0
+        val at = HashMap<Long, Int>(keys.size * 2)
+        for (i in keys.indices) at.putIfAbsent(keys[i], i)
+        val buf = FloatArray(d)
+        var restored = 0
+        for (i in 0 until stored) {
+          val key = input.readLong()
+          for (j in 0 until d) buf[j] = input.readFloat()
+          val doc = at[key] ?: continue
+          if (done[doc]) continue
+          buf.copyInto(into, doc * d)
+          done[doc] = true
+          restored++
         }
-        tmp.copyInto(into, 0, 0, done * d)
-        done
+        restored
       }
     }.getOrDefault(0)
   }

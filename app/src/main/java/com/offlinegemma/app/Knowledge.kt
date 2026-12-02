@@ -8,6 +8,22 @@ import kotlin.math.ln
 import org.json.JSONObject
 
 /**
+ * What the site's analysis says about a question: how important it is, how hard, how often it has
+ * been asked and where. Shown as a collapsible "Do you know?" card under an answer taken from the
+ * study files. Built into the pack, parsed from each chunk's `m` object.
+ */
+data class StudyFact(
+  val importance: Int = 0,
+  val importanceLabel: String = "",
+  val difficulty: String = "",
+  val accuracy: String = "",
+  val advice: String = "",
+  val totalExams: String = "",
+  val repeated: Boolean = false,
+  val exams: List<String> = emptyList(),
+)
+
+/**
  * The user's own study material, searched on the phone.
  *
  * The pack (built by tools/build_knowledge_pack.py) is side-loaded into the app's
@@ -23,7 +39,7 @@ object Knowledge {
   const val FILE_NAME = "knowledge.pack"
 
   /** One passage of the user's material. */
-  data class Passage(val source: String, val title: String, val text: String)
+  data class Passage(val source: String, val title: String, val text: String, val fact: StudyFact? = null)
 
   private class Pack(
     val passages: List<Passage>,
@@ -113,8 +129,30 @@ object Knowledge {
   fun stats(context: Context): String? {
     val p = load(context) ?: return null
     val chars = p.passages.sumOf { it.text.length }
-    val sources = p.passages.map { it.source }.distinct().sorted()
+    val sources = p.passages.map { sourceLabel(it.source) }.distinct().sorted()
     return "${p.passages.size} passages · ${formatBytes(chars.toLong())} of text · ${sources.joinToString(", ")}"
+  }
+
+  /**
+   * The pack file carries the build sources ("bdniyog", "nctb-chemistry", …). Those are ours, not
+   * the student's: showing them read like a list of things they never chose. Settings names the
+   * kind of material instead.
+   */
+  private fun sourceLabel(source: String): String = when (source) {
+    MyFiles.SOURCE -> "your files"
+    "nctb-chemistry" -> "textbook"
+    "bdniyog", "biddabari", "uttoron", "bpsc-written" -> "exam papers"
+    else -> "study pack"
+  }
+
+  /**
+   * A passage's title as the student should see it. The build source is appended only when it says
+   * something the title does not: an exam paper already names its exam, so "(bdniyog)" was noise —
+   * and read like the app was citing a website.
+   */
+  fun displayTitle(p: Passage): String = when (p.source) {
+    MyFiles.SOURCE -> "${p.title} (your file)"
+    else -> p.title
   }
 
   /** Loads the pack once per file version (a re-pushed pack is picked up on next load). */
@@ -137,6 +175,22 @@ object Knowledge {
     }
   }
 
+  /** The per-question analysis the pack carries, or null for a source that has none. */
+  private fun factOf(o: JSONObject): StudyFact? {
+    val m = o.optJSONObject("m") ?: return null
+    val exams = m.optJSONArray("exams")
+    return StudyFact(
+      importance = m.optInt("imp"),
+      importanceLabel = m.optString("impl"),
+      difficulty = m.optString("dif"),
+      accuracy = m.optString("acc"),
+      advice = m.optString("adv"),
+      totalExams = m.optString("tot"),
+      repeated = m.optInt("rep") == 1,
+      exams = if (exams == null) emptyList() else (0 until exams.length()).map { exams.optString(it) },
+    )
+  }
+
   private fun parse(f: File): Pack {
     val text = GZIPInputStream(f.inputStream().buffered()).bufferedReader().use { it.readText() }
     val root = JSONObject(text)
@@ -144,7 +198,7 @@ object Knowledge {
     val passages = ArrayList<Passage>(arr.length())
     for (i in 0 until arr.length()) {
       val o = arr.getJSONObject(i)
-      passages.add(Passage(o.optString("s"), o.optString("t"), o.optString("x")))
+      passages.add(Passage(o.optString("s"), o.optString("t"), o.optString("x"), factOf(o)))
     }
     val idx = root.getJSONObject("index")
     val postings = HashMap<String, List<Pair<Int, Int>>>(idx.length() * 2)

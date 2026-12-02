@@ -7,6 +7,12 @@ import java.util.zip.GZIPInputStream
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Organisation, grade, date and type for one paper — filters the browser needs, kept out of the pack. */
+data class ExamMeta(val organization: String, val code: String, val grade: String, val kind: String, val date: String) {
+  /** The exam year from the paper's own date ("14 Nov, 2026" -> 2026); null when it has none. */
+  val year: Int? get() = Regex("(?:19|20)\\d{2}").find(date)?.value?.toInt()
+}
+
 /**
  * The exam papers, read from `exam.pack` in the app's assets (or the user's own copy).
  *
@@ -31,6 +37,25 @@ object Exams {
   @Volatile private var fallbackPack: Pack? = null
 
   fun file(context: Context) = File(context.filesDir, FILE_NAME)
+
+  /** Per-paper organisation/grade/type/date from `exam_meta.json`; empty when the asset is absent. */
+  @Volatile private var metaCache: Map<String, ExamMeta>? = null
+
+  fun meta(context: Context): Map<String, ExamMeta> {
+    metaCache?.let { return it }
+    val loaded = runCatching {
+      val text = context.assets.open("exam_meta.json").bufferedReader().use { it.readText() }
+      val papers = JSONObject(text).optJSONObject("papers") ?: JSONObject()
+      buildMap {
+        for (id in papers.keys()) {
+          val o = papers.optJSONObject(id) ?: continue
+          put(id, ExamMeta(o.optString("o"), o.optString("c"), o.optString("g"), o.optString("k", "mcq"), o.optString("d")))
+        }
+      }
+    }.getOrDefault(emptyMap())
+    metaCache = loaded
+    return loaded
+  }
 
   /**
    * Copies the pack bundled in the APK into app storage on first run, and again when a new build

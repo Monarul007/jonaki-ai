@@ -122,7 +122,7 @@ class Pack:
         self.sources = Counter()
         self.seen_keys = set()
 
-    def add(self, source, title, text, key=None):
+    def add(self, source, title, text, key=None, meta=None):
         text = norm(text)
         if len(text) < CHUNK_MIN:
             return
@@ -130,7 +130,10 @@ class Pack:
             if key in self.seen_keys:
                 return
             self.seen_keys.add(key)
-        self.chunks.append({"s": source, "t": norm(title)[:160], "x": text[:CHUNK_MAX]})
+        chunk = {"s": source, "t": norm(title)[:160], "x": text[:CHUNK_MAX]}
+        if meta:
+            chunk["m"] = meta
+        self.chunks.append(chunk)
         self.sources[source] += 1
 
     def claim(self, key):
@@ -201,13 +204,58 @@ def load_uttoron(pack):
 LABELS = "কখগঘ"
 
 
-def load_bdniyog(pack, root):
+def load_analysis(root):
+    """id -> the site's analysis record (importance, difficulty, exam sources), from this scrape."""
+    path = os.path.join(os.path.dirname(os.path.normpath(root)), "analysis.jsonl")
+    out = {}
+    if not os.path.isfile(path):
+        return out
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if rec.get("ok") and rec.get("analysis"):
+                out[int(rec["id"])] = rec["analysis"]
+    return out
+
+
+def bdn_meta(analysis):
+    """The per-question facts shown under an answer, small enough to sit in the pack.
+
+    The labels are the site's own Bengali wording ("🔥 অতি গুরুত্বপূর্ণ হট টপিক"). Exam titles
+    are capped at five: the fact card lists where the question has appeared, not the whole archive.
+    """
+    if not analysis:
+        return None
+    imp = analysis.get("importance") or {}
+    dif = analysis.get("difficulty") or {}
+    exams = [norm(s.get("title")) for s in (analysis.get("exam_sources") or []) if s.get("title")]
+    meta = {
+        "imp": imp.get("stars"),
+        "impl": norm(imp.get("label")),
+        "dif": norm(dif.get("label")),
+        "acc": norm(dif.get("accuracy_rate")),
+        "adv": norm(dif.get("advice")),
+        "tot": norm(analysis.get("total_exams")),
+        "rep": 1 if analysis.get("is_repeated") else 0,
+        "exams": [t for t in exams[:5] if t],
+    }
+    return {k: v for k, v in meta.items() if v not in (None, "", [])}
+
+
+def load_bdniyog(pack, root, analyses=None):
     """The bdniyog.com scrape: every paper under <root>/<org>/<slug>.json.
 
     MCQs carry four labelled options and a key letter; written items carry a model answer
     instead. Both become passages, so the same corpus serves chat search and exam mode.
     Questions already present from uttoron/biddabari are skipped by stem key.
     """
+    analyses = analyses or {}
     if not root or not os.path.isdir(root):
         return
     for org in sorted(os.listdir(root)):
@@ -244,7 +292,12 @@ def load_bdniyog(pack, root):
                 exp = norm(strip_html(q.get("explanation_html")))
                 if exp:
                     lines.append(f"ব্যাখ্যা: {exp[:420]}")
-                pack.add("bdniyog", paper, "\n".join(lines), key=stem_key(text))
+                try:
+                    qid = int(q.get("id"))
+                except (TypeError, ValueError):
+                    qid = 0
+                pack.add("bdniyog", paper, "\n".join(lines), key=stem_key(text),
+                         meta=bdn_meta(analyses.get(qid)))
 
 
 SUBJECT_BN = {
@@ -357,7 +410,9 @@ def main():
 
     if args.bdniyog:
         before = len(pack.chunks)
-        load_bdniyog(pack, args.bdniyog)
+        analyses = load_analysis(args.bdniyog)
+        print(f"{'analysis':16} {len(analyses):5} records")
+        load_bdniyog(pack, args.bdniyog, analyses)
         print(f"{'bdniyog':16} +{len(pack.chunks) - before:5} chunks")
 
     # Identical passages (papers re-scraped, repeated headers) carry no extra value.
@@ -388,6 +443,7 @@ def main():
     text_bytes = sum(len(c["x"]) for c in pack.chunks)
     print()
     print(f"chunks   {len(pack.chunks)}")
+    print(f"facts    {sum(1 for c in pack.chunks if c.get('m'))}")
     print(f"terms    {len(index)}")
     print(f"postings {sum(len(v) for v in index.values())}")
     print(f"text     {text_bytes / 1e6:.2f} M chars")

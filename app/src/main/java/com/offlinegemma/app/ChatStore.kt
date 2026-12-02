@@ -51,6 +51,8 @@ data class ChatLine(
   val attachments: List<Attachment> = emptyList(),
   val tools: List<ToolUse> = emptyList(),
   val sources: List<Source> = emptyList(),
+  /** The question's analysis (importance, difficulty, where it appeared), when it came from the pack. */
+  val facts: List<StudyFact> = emptyList(),
   /** The user's real question (typed or a NEXT question); "Check facts" searches the web for it. */
   val topic: String? = null,
   val seconds: Double? = null,
@@ -162,6 +164,11 @@ class ChatStore(context: Context) {
       JSONObject().put("n", it.name).put("d", it.detail).put("ok", it.ok ?: false).put("r", it.result.take(2000))
     }))
     if (l.sources.isNotEmpty()) put("src", JSONArray(l.sources.map { JSONObject().put("t", it.title).put("u", it.url) }))
+    if (l.facts.isNotEmpty()) put("facts", JSONArray(l.facts.map { f ->
+      JSONObject().put("imp", f.importance).put("impl", f.importanceLabel)
+        .put("dif", f.difficulty).put("acc", f.accuracy).put("adv", f.advice)
+        .put("tot", f.totalExams).put("rep", f.repeated).put("exams", JSONArray(f.exams))
+    }))
     l.topic?.let { put("topic", it) }
     l.seconds?.let { put("secs", it) }
     l.error?.let { put("err", it) }
@@ -188,6 +195,19 @@ class ChatStore(context: Context) {
       },
       tools = arr("tools") { ToolUse(it.optString("n"), it.optString("d"), it.optBoolean("ok"), it.optString("r")) },
       sources = arr("src") { Source(it.optString("t"), it.optString("u")) },
+      facts = arr("facts") { f ->
+        val exams = f.optJSONArray("exams")
+        StudyFact(
+          importance = f.optInt("imp"),
+          importanceLabel = f.optString("impl"),
+          difficulty = f.optString("dif"),
+          accuracy = f.optString("acc"),
+          advice = f.optString("adv"),
+          totalExams = f.optString("tot"),
+          repeated = f.optBoolean("rep"),
+          exams = if (exams == null) emptyList() else (0 until exams.length()).map { exams.optString(it) },
+        )
+      },
       topic = o.optString("topic").ifEmpty { null },
       seconds = if (o.has("secs")) o.optDouble("secs") else null,
       error = o.optString("err").ifEmpty { null },
