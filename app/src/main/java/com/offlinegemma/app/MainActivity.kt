@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,7 +25,7 @@ import com.offlinegemma.app.ui.AppTheme
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
-enum class Screen { SETUP, CHAT, EXAM, SETTINGS, ABOUT }
+enum class Screen { SETUP, CHAT, EXAM, BANK, SETTINGS, ABOUT }
 
 class MainActivity : ComponentActivity() {
   private val screenState = mutableStateOf<Screen?>(null)
@@ -392,6 +393,7 @@ class MainActivity : ComponentActivity() {
           var screen by rememberSaveable { mutableStateOf(if (ModelInfo.hasUsableModel(this)) Screen.CHAT else Screen.SETUP) }
           // A test command asked for another screen.
           LaunchedEffect(screenState.value) { screenState.value?.let { screen = it; screenState.value = null } }
+          var examFromBank by remember { mutableStateOf(false) }
           // The chat screen always needs a model this phone can run, so the load error can never fire
           // for a file that is simply missing or too large. A tapped "answer ready" notice or a share
           // is not a good reason to go to setup, though, so only the boot path is gated.
@@ -415,11 +417,24 @@ class MainActivity : ComponentActivity() {
                 onSettings = { screen = Screen.SETTINGS },
                 onAbout = { screen = Screen.ABOUT },
                 onTalk = { startTalk() },
-                onExam = { app.exam.backToList(); screen = Screen.EXAM },
+                onExam = { app.exam.backToList(); examFromBank = false; screen = Screen.EXAM },
+                onBank = { screen = Screen.BANK },
               )
               // Exam mode keeps its own phase (list/brief/runner/result/review); the screen only
               // hands it the back-out path.
-              Screen.EXAM -> ExamModeScreen(app.exam, onExit = { screen = Screen.CHAT })
+              Screen.EXAM -> {
+                // A timed sitting started from the question bank returns there when it is left,
+                // with the same paper open, instead of dropping the student into exam mode's list.
+                if (examFromBank && app.exam.phase == ExamPhase.LIST) {
+                  LaunchedEffect(Unit) { examFromBank = false; screen = Screen.BANK }
+                }
+                ExamModeScreen(app.exam, onExit = { screen = Screen.CHAT })
+              }
+              Screen.BANK -> QuestionBankScreen(
+                app.bank,
+                onBack = { screen = Screen.CHAT },
+                onTimedExam = { p -> app.exam.openBrief(p); examFromBank = true; screen = Screen.EXAM },
+              )
               Screen.SETTINGS -> SettingsScreen(app, onBack = { screen = Screen.CHAT }, onAbout = { screen = Screen.ABOUT }, onModelDeleted = { screen = Screen.SETUP })
               Screen.ABOUT -> AboutScreen(onBack = { screen = Screen.SETTINGS })
             }

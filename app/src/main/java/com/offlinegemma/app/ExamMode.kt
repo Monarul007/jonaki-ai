@@ -318,7 +318,6 @@ private fun ExamListScreen(exam: ExamController, onExit: () -> Unit) {
   var papers by remember { mutableStateOf<List<ExamPaper>>(emptyList()) }
   var category by remember { mutableStateOf<String?>(null) }
   var loading by remember { mutableStateOf(true) }
-  var browsing by remember { mutableStateOf(false) }
 
   LaunchedEffect(Unit) {
     papers = withContext(Dispatchers.IO) { Exams.papers(context) }
@@ -331,11 +330,6 @@ private fun ExamListScreen(exam: ExamController, onExit: () -> Unit) {
   val bengali = exam.bengali
   fun t(bn: String, en: String) = if (bengali) bn else en
   val scheme = MaterialTheme.colorScheme
-
-  if (browsing) {
-    QuestionBankScreen(exam, papers, bengali) { browsing = false }
-    return
-  }
 
   Scaffold(
     containerColor = Color.Transparent,
@@ -377,36 +371,6 @@ private fun ExamListScreen(exam: ExamController, onExit: () -> Unit) {
               Triple(groupDigits(papers.sumOf { it.questions.size }, bengali), t("প্রশ্ন", "Questions"), Color(0xFF7CE7D6)),
               Triple(num(exam.saved.size, bengali), t("আপনার পরীক্ষা", "Your attempts"), Color(0xFFC9BCFF)),
             )
-          }
-        }
-      }
-
-      if (!loading && papers.isNotEmpty()) {
-        item {
-          SoftSurface(Modifier.fillMaxWidth().clickable { browsing = true }) {
-            Row(
-              Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = Brand.Teal)
-              Spacer(Modifier.width(12.dp))
-              Column(Modifier.weight(1f)) {
-                Text(
-                  t("প্রশ্নব্যাংক ব্রাউজ করুন", "Browse the question bank"),
-                  style = MaterialTheme.typography.titleSmall,
-                  fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                  t(
-                    "প্রতিষ্ঠান, গ্রেড, সাল, বিষয় ও ধরন দিয়ে ফিল্টার করুন",
-                    "Filter by organisation, grade, year, subject and type",
-                  ),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = scheme.onSurfaceVariant,
-                )
-              }
-              Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
-            }
           }
         }
       }
@@ -1485,191 +1449,4 @@ private fun SubjectBar(row: ExamSubjectScore, bengali: Boolean, extra: ExtraColo
       )
     }
   }
-}
-
-/**
- * The past-question archive: every paper, searchable and filterable by organisation, year, type,
- * grade and subject — the app's version of the web archive's filter panel. Cards open the existing
- * paper screen, so starting or reading a paper works exactly as before.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun QuestionBankScreen(
-  exam: ExamController,
-  papers: List<ExamPaper>,
-  bengali: Boolean,
-  onBack: () -> Unit,
-) {
-  val context = LocalContext.current
-  val metas = remember(papers) { Exams.meta(context) }
-  var q by remember { mutableStateOf("") }
-  var org by remember { mutableStateOf<String?>(null) }
-  var year by remember { mutableStateOf<Int?>(null) }
-  var kind by remember { mutableStateOf<String?>(null) }
-  var subject by remember { mutableStateOf<String?>(null) }
-  var grade by remember { mutableStateOf<String?>(null) }
-  var expanded by remember { mutableStateOf(false) }
-  fun t(bn: String, en: String) = if (bengali) bn else en
-  val scheme = MaterialTheme.colorScheme
-
-  val orgs = remember(papers, metas) {
-    papers.groupingBy { metas[it.id]?.code?.ifBlank { it.category.uppercase() } ?: it.category.uppercase() }
-      .eachCount().entries.sortedByDescending { it.value }.map { it.key }
-  }
-  // A code ("MOPME", "DYD", "SPCBL") means nothing to a student; the chip shows the body's name.
-  val orgNames = remember(papers, metas) {
-    papers.mapNotNull { p -> metas[p.id]?.let { m -> m.code.ifBlank { p.category.uppercase() } to m.organization } }
-      .filter { it.second.isNotBlank() }.toMap()
-  }
-  fun orgLabel(code: String): String = if (!bengali) code else when (code) {
-    "BCS" -> "বিসিএস"
-    "NTRCA" -> "শিক্ষক নিবন্ধন (NTRCA)"
-    "MOPME" -> "প্রাথমিক শিক্ষক"
-    else -> orgNames[code] ?: code
-  }
-  val years = remember(papers, metas) { papers.mapNotNull { metas[it.id]?.year }.distinct().sortedDescending() }
-  val kinds = remember(papers, metas) { papers.map { metas[it.id]?.kind?.ifBlank { "mcq" } ?: "mcq" }.distinct().sorted() }
-  val subjects = remember(papers) { papers.flatMap { p -> p.subjects.map { it.name } }.distinct().sorted() }
-  val grades = remember(papers, metas) {
-    papers.mapNotNull { metas[it.id]?.grade?.takeIf { g -> g.isNotBlank() } }.distinct().sorted()
-  }
-
-  // Digits either way round: "৪৮" finds "48th BCS" and "2014" finds "২০১৪".
-  fun fold(t: String) = t.lowercase().map { c -> if (c in '০'..'৯') '0' + (c - '০') else c }.joinToString("")
-  val needle = fold(q.trim())
-  val shown = papers.filter { p ->
-    val m = metas[p.id]
-    val hay = fold(p.title + " " + p.titleBn + " " + (m?.organization ?: "") + " " + (m?.code ?: ""))
-    (needle.isBlank() || needle.split(' ').filter { it.isNotBlank() }.all { hay.contains(it) }) &&
-      (org == null || (m?.code?.ifBlank { p.category.uppercase() } ?: p.category.uppercase()) == org) &&
-      (year == null || m?.year == year) &&
-      (kind == null || (m?.kind?.ifBlank { "mcq" } ?: "mcq") == kind) &&
-      (grade == null || m?.grade == grade) &&
-      (subject == null || p.subjects.any { it.name == subject })
-  }.sortedByDescending { metas[it.id]?.year ?: 0 }
-
-  BackHandler { onBack() }
-
-  Scaffold(
-    containerColor = Color.Transparent,
-    topBar = {
-      TopAppBar(
-        title = { Text(t("প্রশ্নব্যাংক", "Question bank"), fontWeight = FontWeight.SemiBold) },
-        navigationIcon = {
-          IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("ফিরে যান", "Back"))
-          }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-      )
-    },
-  ) { pad ->
-    LazyColumn(
-      Modifier.fillMaxSize().padding(pad),
-      contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 30.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      item {
-        OutlinedTextField(
-          value = q,
-          onValueChange = { q = it },
-          modifier = Modifier.fillMaxWidth(),
-          singleLine = true,
-          shape = RoundedCornerShape(14.dp),
-          placeholder = { Text(t("পরীক্ষার নাম বা প্রতিষ্ঠান লিখুন", "Search exam name or organisation")) },
-          leadingIcon = { Icon(Icons.Rounded.Search, null) },
-          trailingIcon = {
-            if (q.isNotEmpty()) {
-              IconButton(onClick = { q = "" }) { Icon(Icons.Rounded.Clear, contentDescription = t("মুছুন", "Clear")) }
-            }
-          },
-        )
-      }
-      item {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          item { CategoryChip(t("সব প্রতিষ্ঠান", "All orgs"), org == null) { org = null } }
-          items(orgs) { code -> CategoryChip(orgLabel(code), org == code) { org = if (org == code) null else code } }
-        }
-      }
-      item {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
-          Spacer(Modifier.width(8.dp))
-          Text(
-            if (expanded) t("ফিল্টার লুকান", "Hide filters") else t("সব ফিল্টার", "All filters"),
-            style = MaterialTheme.typography.labelLarge,
-            color = Brand.Teal,
-            modifier = Modifier.clickable { expanded = !expanded },
-          )
-          Spacer(Modifier.weight(1f))
-          Text(
-            t("দেখানো হচ্ছে ", "Showing ") + num(shown.size, bengali) + " / " + num(papers.size, bengali),
-            style = MaterialTheme.typography.labelSmall,
-            color = scheme.onSurfaceVariant,
-          )
-        }
-      }
-      if (expanded) {
-        item { FilterChipRow(t("সাল", "Year")) }
-        item {
-          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { CategoryChip(t("সব সাল", "All years"), year == null) { year = null } }
-            items(years) { y -> CategoryChip(num(y, bengali), year == y) { year = if (year == y) null else y } }
-          }
-        }
-        if (kinds.size > 1) item {
-          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { CategoryChip(t("সব ধরন", "All types"), kind == null) { kind = null } }
-            items(kinds) { k ->
-              CategoryChip(kindLabel(k, bengali), kind == k) { kind = if (kind == k) null else k }
-            }
-          }
-        }
-        if (grades.isNotEmpty()) {
-          item { FilterChipRow(t("গ্রেড", "Grade")) }
-          item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              item { CategoryChip(t("সব গ্রেড", "All grades"), grade == null) { grade = null } }
-              items(grades) { g -> CategoryChip(g, grade == g) { grade = if (grade == g) null else g } }
-            }
-          }
-        }
-        item { FilterChipRow(t("বিষয়", "Subject")) }
-        item {
-          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { CategoryChip(t("সব বিষয়", "All subjects"), subject == null) { subject = null } }
-            items(subjects) { s -> CategoryChip(s, subject == s) { subject = if (subject == s) null else s } }
-          }
-        }
-      }
-      if (shown.isEmpty()) {
-        item {
-          Text(
-            t("কোনো প্রশ্নপত্র পাওয়া যায়নি। ফিল্টার বদলে দেখুন।", "No paper matches. Change the filters."),
-            Modifier.fillMaxWidth().padding(28.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = scheme.onSurfaceVariant,
-          )
-        }
-      }
-      items(shown) { p ->
-        val m = metas[p.id]
-        PaperCard(p, bengali, meta = m) { exam.openBrief(p) }
-      }
-    }
-  }
-}
-
-@Composable
-private fun FilterChipRow(label: String) {
-  Text(
-    label,
-    style = MaterialTheme.typography.labelSmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-  )
-}
-
-private fun kindLabel(kind: String, bengali: Boolean): String = when (kind) {
-  "written" -> if (bengali) "লিখিত" else "Written"
-  else -> "MCQ"
 }

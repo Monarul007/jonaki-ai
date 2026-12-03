@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -116,6 +117,7 @@ fun ChatScreen(
   onAbout: () -> Unit,
   onTalk: () -> Unit,
   onExam: () -> Unit,
+  onBank: () -> Unit,
 ) {
   val drawer = rememberDrawerState(DrawerValue.Closed)
   val scope = rememberCoroutineScope()
@@ -196,6 +198,7 @@ fun ChatScreen(
         onSettings = { scope.launch { drawer.close() }; onSettings() },
         onAbout = { scope.launch { drawer.close() }; onAbout() },
         onExam = { scope.launch { drawer.close() }; onExam() },
+        onBank = { scope.launch { drawer.close() }; onBank() },
       )
     },
   ) {
@@ -631,6 +634,7 @@ private fun ChatDrawer(
   onSettings: () -> Unit,
   onAbout: () -> Unit,
   onExam: () -> Unit,
+  onBank: () -> Unit,
 ) {
   var renaming by remember { mutableStateOf<ChatSummary?>(null) }
   var deleting by remember { mutableStateOf<ChatSummary?>(null) }
@@ -674,6 +678,14 @@ private fun ChatDrawer(
         icon = { Icon(Icons.Rounded.EditNote, null) },
         selected = false,
         onClick = onExam,
+        modifier = Modifier.padding(horizontal = 12.dp),
+      )
+      NavigationDrawerItem(
+        label = { Text("Question bank") },
+        icon = { Icon(Icons.AutoMirrored.Rounded.MenuBook, null) },
+        badge = { Text("প্রশ্নব্যাংক", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        selected = false,
+        onClick = onBank,
         modifier = Modifier.padding(horizontal = 12.dp),
       )
     }

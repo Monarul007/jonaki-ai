@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -130,10 +131,12 @@ fun HeroEyebrow(text: String, color: Color = Color.White.copy(alpha = 0.62f)) {
 fun HeroTitle(text: String, size: Int = 28) {
   Text(
     text,
-    style = MaterialTheme.typography.headlineMedium,
+    // Tight tracking suits Latin titles only: with it, "প্রশ্নব্যাংক" wrapped after its "ং" on a
+    // line with room to spare.
+    style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Simple),
     fontSize = size.sp,
     lineHeight = (size + 6).sp,
-    letterSpacing = (-0.4).sp,
+    letterSpacing = if (text.any { it in 'ঀ'..'৿' }) 0.sp else (-0.4).sp,
     fontWeight = FontWeight.SemiBold,
     color = Color.White,
   )

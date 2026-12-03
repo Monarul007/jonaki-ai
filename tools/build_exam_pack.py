@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 
 DATA = r"D:\ShikkhaSathi\data"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -324,6 +325,7 @@ SUBJECT_ALIASES = {
     "আন্তর্জাতিক বিষয়াবস্তু": "আন্তর্জাতিক বিষয়াবলী",
     "Bangla": "বাংলা",
 }
+SUBJECT_ALIASES = {unicodedata.normalize("NFC", k): unicodedata.normalize("NFC", v) for k, v in SUBJECT_ALIASES.items()}
 
 # Organisations filed under another body's code. The 18th BCS sits under BPSC (who set it) on the
 # site; for a student it is a BCS paper like every other one.
@@ -419,6 +421,15 @@ def polish(papers):
             p["organization"] = "বেসরকারি শিক্ষক নিবন্ধন ও প্রত্যয়ন কর্তৃপক্ষ"
         seen, kept = set(), []
         for q in p["questions"]:
+            # "য়" is typed two ways in the sources (U+09DF, or য + nukta): "বাংলাদেশ বিষয়াবলী" became
+            # two subjects in the filter. NFC gives every Bengali letter one spelling.
+            for k in ("subject", "text", "explain"):
+                if isinstance(q.get(k), str):
+                    nfc = unicodedata.normalize("NFC", q[k])
+                    if k == "subject" and nfc != q[k]:
+                        fixed["subjects"] += 1
+                    q[k] = nfc
+            q["options"] = [unicodedata.normalize("NFC", o) if isinstance(o, str) else o for o in q.get("options", [])]
             if q.get("subject") in SUBJECT_ALIASES:
                 q["subject"] = SUBJECT_ALIASES[q["subject"]]
                 fixed["subjects"] += 1

@@ -19,6 +19,7 @@ class App : Application() {
   val talk by lazy { TalkController(this, chat, speaker) }
   val examStore by lazy { ExamStore(this) }
   val exam by lazy { ExamController(this, examStore) }
+  val bank by lazy { QuestionBankState(this) }
 
   // The model is deliberately not freed on pause, stop or memory trims: OPPO and Redmi phones
   // call onTrimMemory when the camera or a picker opens, and unloading made the app come back
