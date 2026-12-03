@@ -728,6 +728,20 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
   }
 
   /** The answer job itself, started when the model is free (see [endRun]). */
+  /**
+   * The past-paper card for THIS question only. A passage that reached the top of the search by
+   * sharing words describes a different question, and its "asked in 3 exams" would be false about
+   * the one the student asked; so the card needs a passage whose own question is the asked one
+   * (the same test that lets an answer key bind). One card: a question is one question.
+   */
+  private fun factsFor(hits: List<Knowledge.Passage>, question: String?): List<StudyFact> {
+    if (question.isNullOrBlank()) return emptyList()
+    return hits.asSequence()
+      .filter { it.fact != null }
+      .firstOrNull { p -> Adjudicator.answerKey(p)?.let { k -> Adjudicator.sameQuestion(k, question) } == true }
+      ?.fact?.let { listOf(it) }.orEmpty()
+  }
+
   /** The harness loop of the turn in progress, so Stop can reach the model step it is running. */
   @Volatile private var harnessLoop: com.offlinegemma.app.harness.AgentLoop? = null
 
@@ -825,14 +839,25 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         runCatching {
           val q = asked.take(400)
-          // Meaning search first: its index covers the pack and the student's own files together,
-          // so it is the fast, single lookup over both. BM25 is the fallback until that index has
-          // been built (a fresh pack indexes in the background) — never a second opinion after the
-          // semantic gate rejected everything.
+          // A past exam question asked as it was set: the passage holding that very question (with
+          // its key) goes first, whatever else is found. Measured on the phone: for "সিএফসি কী ক্ষতি
+          // করে?" the semantic gate kept nothing and the word search led with a 45th BCS passage on
+          // greenhouse gases, so the answer said "greenhouse gas" while the pack's own key for the
+          // exact question says it destroys the ozone layer.
+          val exact = Knowledge.search(app, q, 8)
+            .filter { p -> Adjudicator.answerKey(p)?.let { k -> Adjudicator.sameQuestion(k, q) } == true }
+            .take(1)
+          // Meaning search next: its index covers the pack and the student's own files together,
+          // so it is the fast, single lookup over both. BM25 is the fallback ONLY until that index
+          // has been built (a fresh pack indexes in the background) — never a second opinion after
+          // the semantic gate rejected everything. The code used to fall through to BM25 whenever
+          // the gate kept nothing, against this very rule: "হাই" then got three word-matched exam
+          // and file passages and was answered with a fact about a Bangla Academy dictionary, and
+          // a request for a poem was handed passages from the student's files.
           val semantic = if (Semantic.isReady) {
             Semantic.search(app, q, KNOWLEDGE_PASSAGES).map { it.passage }
           } else null
-          if (!semantic.isNullOrEmpty()) return@runCatching semantic
+          if (semantic != null) return@runCatching (exact + semantic).distinctBy { it.text }.take(KNOWLEDGE_PASSAGES)
           val own = Knowledge.searchOwn(app, q, 2)
           val pack = Knowledge.search(app, q, 2)
           val merged = mutableListOf<Knowledge.Passage>()
@@ -842,7 +867,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
               if (seen.add(h.text)) merged += h
             }
           }
-          merged.take(KNOWLEDGE_PASSAGES)
+          (exact + merged).distinctBy { it.text }.take(KNOWLEDGE_PASSAGES)
         }.getOrDefault(emptyList())
       }
     } else emptyList()
@@ -856,16 +881,11 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
       }
     }
     if (studyHits.isNotEmpty()) {
-      val where = studyHits.map { it.source }.distinct().joinToString(", ")
+      val where = studyHits.map { Knowledge.sourceLabel(it.source) }.distinct().joinToString(", ")
       update(answerId, target) { it.copy(tools = it.tools + ToolUse("knowledge", where, true, studyHits.first().text.take(400))) }
       AgentTrace.note("RETRIEVE", "${studyHits.size} passage(s) from $where for '${asked.take(80)}'")
     }
-    // The question's analysis (importance, difficulty, how often it was asked) travels with the
-    // pack. Shown under an answer that came from the study files, so a past-paper answer also says
-    // how much that question matters. Two at most: the same question recurs across exams.
-    val facts = studyHits.mapNotNull { it.fact }
-      .distinctBy { "${it.importanceLabel}|${it.difficulty}|${it.totalExams}|${it.exams.firstOrNull()}" }
-      .take(2)
+    val facts = factsFor(studyHits, asked)
     if (facts.isNotEmpty()) update(answerId, target) { it.copy(facts = facts) }
     val userText = buildString {
       append(modelText)
@@ -1210,8 +1230,14 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
           // its floor is relative, not absolute — is real, but it is handled below by the evidence
           // rules: a passage must share at least two query terms, clear MIN_SCORE, and stay within 45%
           // of the best score. That is a stricter test than "the semantic gate said yes".
-          val rawHits = if (semantic != null && semantic.isNotEmpty()) semantic
-            else runCatching { Knowledge.search(app, q, KNOWLEDGE_PASSAGES) }.getOrDefault(emptyList())
+          // The passage holding this very exam question leads, whatever the ranking made of the rest.
+          val exactHit = runCatching {
+            Knowledge.search(app, q, 8)
+              .firstOrNull { p -> Adjudicator.answerKey(p)?.let { k -> Adjudicator.sameQuestion(k, q) } == true }
+          }.getOrNull()
+          val rawHits = (listOfNotNull(exactHit) + (if (semantic != null && semantic.isNotEmpty()) semantic
+            else runCatching { Knowledge.search(app, q, KNOWLEDGE_PASSAGES) }.getOrDefault(emptyList())))
+            .distinctBy { it.text }.take(KNOWLEDGE_PASSAGES)
           if (semantic != null && semantic.isEmpty()) {
             Log.i("ChatController", "retrieval: semantic found nothing, bm25 returned ${rawHits.size} for a ${if (voice) "spoken" else "typed"} turn")
           }
@@ -1264,9 +1290,10 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
                 append("\n")
               }
             }
+            val facts = factsFor(hits, keyQuestion)
             update(answerId) {
-              val where = hits.map { h -> h.source }.distinct().joinToString(", ")
-              it.copy(tools = it.tools + ToolUse("knowledge", where, true, hits.first().text.take(400)))
+              val where = hits.map { h -> Knowledge.sourceLabel(h.source) }.distinct().joinToString(", ")
+              it.copy(tools = it.tools + ToolUse("knowledge", where, true, hits.first().text.take(400)), facts = facts)
             }
             Log.i("ChatController", "knowledge: ${hits.size} passages (${if (!semantic.isNullOrEmpty()) "semantic" else "bm25"}) for '${q.take(80)}'")
             AgentTrace.note(
@@ -1392,7 +1419,7 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             found.clear()
             numbered.clear()
             update(answerId) { line ->
-              line.copy(tools = line.tools.filterNot { t -> t.name in setOf("knowledge", "web_search", "web_fetch") })
+              line.copy(tools = line.tools.filterNot { t -> t.name in setOf("knowledge", "web_search", "web_fetch") }, facts = emptyList())
             }
             status = null
             AgentTrace.note("PLAN", "chat: no study files, no web")

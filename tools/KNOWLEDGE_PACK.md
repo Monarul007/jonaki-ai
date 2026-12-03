@@ -21,7 +21,7 @@ Sources (only these, as chosen):
 | `personal-study/bpsc-written` | all OCR `.txt` (PDFs excluded) |
 | `personal-study/nctb-chemistry-9-10/ocr/book.normalized.ascii.txt` | the whole textbook |
 | `personal-study/uttoron` | all question JSON |
-| `bdniyogscrape/data/exams` (`--bdniyog`, on by default) | all 185 scraped papers |
+| `D:\practice\litert-lmdniyog_scrape\data\exams` (`--bdniyog`, on by default) | all 185 scraped papers |
 
 Current output: **18 903 passages · 4.89 M characters · 3.60 MB gzipped**.
 Without the bdniyog source (`--bdniyog ""`) it is the previous **9 731 passages · 3.31 M
@@ -36,6 +36,27 @@ ministries, banks). Prose sources (bpsc OCR, the chemistry book) are untouched.
 Each passage is a question with its four options and answer, or a ~1 100-character
 window of a book/paper. Text is tokenised with the same rules the phone uses (Latin
 words, Bengali words, plus a Bengali stem so "পর্যায়ের" matches "পর্যায়").
+
+### Question facts ("জেনে রাখুন")
+
+bdniyog passages carry an `m` object from the scrape's `analysis.jsonl`, shown as the card under an
+answer. Only facts true of that question are kept:
+
+- `exams` / `tot` / `rep`: the papers where this exact question appeared (the site's `direct` and
+  `exact` matches). The site's own `total_exams` also counts up to six "অনুরূপ প্রশ্ন" (similar
+  question) papers: 12,061 of 13,459 questions asked once read "appeared in 7 exams". Not used.
+- `dif`: the site's difficulty band.
+- Dropped: `accuracy_rate` (a constant per band: medium 64%, easy 85%, hard 38%), its fixed advice
+  line, and the importance label (the same "hot topic" on 98.8% of questions).
+
+The app shows the card only when the passage's own question is the one asked (the answer-key match
+rule), never for a passage that only shares words with it.
+
+To correct the facts in an existing pack without the other source folders:
+
+```bash
+python tools/build_knowledge_pack.py --refacts app/src/main/assets/knowledge.pack
+```
 
 ## Put it on the phone
 
@@ -89,6 +110,16 @@ directorates, banks, 1 minute per question clamped 30–180). Marking follows th
 BCS 0.5, primary 0.25, everything else 0. The explained share falls because bdniyog's site
 publishes an explanation for only ~14% of its questions — that is a source limitation.
 
+
+`polish()` runs on every build: English ordinals ("11st" -> "11th"), download-page clutter cut from
+titles ("PDF ডাউনলোড করুন"), a year for every paper (from its date, its title or file name, or a
+sibling paper of the same round), the NTRCA folder's scrape day (2025-06-25) dropped as an exam
+date, one name per subject ("বিষয়াবস্তু" -> "বিষয়াবলী"), and a question repeated inside its own
+paper kept once. To apply it to a pack copied off the phone (with its `exam_meta.json` beside it):
+
+```bash
+python tools/build_exam_pack.py --repack path/to/exam.pack --out app/src/main/assets/exam.pack
+```
 
 Format (`version 1`):
 

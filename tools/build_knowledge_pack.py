@@ -24,11 +24,15 @@ DATA = r"D:\ShikkhaSathi\data"
 
 # The bdniyog.com scrape (185 job-exam papers) lives beside this project, not in the
 # ShikkhaSathi folders. It is an optional fourth source: absent -> today's pack exactly.
-BDNIYOG = os.environ.get("JONAKI_BDNIYOG") or r"E:\AI\litert-lm\Jonaki\bdniyogscrape\data\exams"
+BDNIYOG = os.environ.get("JONAKI_BDNIYOG") or r"D:\practice\litert-lm\bdniyog_scrape\data\exams"
 
 CHUNK_MAX = 1100          # characters per passage
 CHUNK_MIN = 40
-MAX_POSTINGS = 64         # per term (highest tf only)
+# Per term (highest tf first). Was 64: with 18,903 passages a word like "ক্ষতি" (102 passages)
+# lost its short exam questions to long prose with a higher count, so "সিএফসি কী ক্ষতি করে?" found
+# its own past question under one word only and the two-word rule dropped it. Keeping every
+# posting below MAX_DF_RATIO costs +0.26 MB gzipped.
+MAX_POSTINGS = 100000
 MAX_DF_RATIO = 0.22       # drop terms in more than this share of chunks
 
 # Lines repeated across pages (site headers in the OCR exports, page rules).
@@ -224,28 +228,94 @@ def load_analysis(root):
     return out
 
 
-def bdn_meta(analysis):
-    """The per-question facts shown under an answer, small enough to sit in the pack.
+_BN = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 
-    The labels are the site's own Bengali wording ("🔥 অতি গুরুত্বপূর্ণ হট টপিক"). Exam titles
-    are capped at five: the fact card lists where the question has appeared, not the whole archive.
+# Of the site's analysis, only what was measured on THIS question is kept. Checked against the
+# scrape (13,459 records): "total_exams" counts 1 real paper plus up to six "অনুরূপ প্রশ্ন"
+# (similar-question) papers, so 12,061 questions asked once read "appeared in 7 exams"; the accuracy
+# is a constant per difficulty band (medium 64%, easy 85%, hard 38%) with a fixed advice line; and
+# 98.8% of questions carry the same "🔥 অতি গুরুত্বপূর্ণ হট টপিক" label. None of those tell a
+# student anything true about the question in front of them, so they are left out.
+REAL_MATCH = ("direct", "exact")
+
+
+def bdn_meta(analysis):
+    """The per-question facts shown under an answer: where THIS question was asked, and its band.
+
+    `exams` lists the papers where the same question appeared (the site's "মূল পরীক্ষা" and
+    "হুবহু পুনরাবৃত্তি" matches), `tot` is their count, `rep` = asked in more than one paper.
     """
     if not analysis:
         return None
-    imp = analysis.get("importance") or {}
     dif = analysis.get("difficulty") or {}
-    exams = [norm(s.get("title")) for s in (analysis.get("exam_sources") or []) if s.get("title")]
+    exams = []
+    for kind in REAL_MATCH:
+        for s in analysis.get("exam_sources") or []:
+            t = norm(s.get("title"))
+            if s.get("match_type") == kind and t and t not in exams:
+                exams.append(t)
     meta = {
-        "imp": imp.get("stars"),
-        "impl": norm(imp.get("label")),
         "dif": norm(dif.get("label")),
-        "acc": norm(dif.get("accuracy_rate")),
-        "adv": norm(dif.get("advice")),
-        "tot": norm(analysis.get("total_exams")),
-        "rep": 1 if analysis.get("is_repeated") else 0,
-        "exams": [t for t in exams[:5] if t],
+        "tot": str(len(exams)).translate(_BN) if exams else "",
+        "rep": 1 if len(exams) > 1 else 0,
+        "exams": exams[:6],
     }
     return {k: v for k, v in meta.items() if v not in (None, "", [])}
+
+
+_Q = re.compile(r"^প্রশ্ন:\s*(.*?)(?:\s+ক\)\s|\s+উত্তর:|\s+ব্যাখ্যা:|$)", re.S)
+
+
+def refacts(path, root):
+    """Rewrites the facts of every bdniyog passage in an existing pack from the scrape's analysis.
+
+    Passages and the search index are untouched (facts are not searched), so a pack copied off the
+    phone can be corrected without the other source folders.
+    """
+    with gzip.open(path, "rb") as fh:
+        doc = json.loads(fh.read().decode("utf-8"))
+    analyses = load_analysis(root)
+    by_stem = {}
+    # The passage text is built from each question's own HTML (formulas included), so the key is
+    # made the same way from the scrape's question list and mapped to the analysis by question id;
+    # the analysis' plain "text" field differs for every LaTeX question.
+    listing = os.path.join(os.path.dirname(os.path.normpath(root)), "all_questions.jsonl")
+    if os.path.isfile(listing):
+        with open(listing, encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    q = json.loads(line)
+                except ValueError:
+                    continue
+                a = analyses.get(int(q.get("id") or -1))
+                text = norm(strip_html(q.get("question_text") or q.get("question_html")))
+                if a and text:
+                    by_stem.setdefault(stem_key(text), a)
+    for a in analyses.values():
+        if a.get("text"):
+            by_stem.setdefault(stem_key(a["text"]), a)
+    matched = cleared = 0
+    for c in doc["chunks"]:
+        if c.get("s") != "bdniyog":
+            continue
+        m = _Q.match(c.get("x", ""))
+        a = by_stem.get(stem_key(m.group(1))) if m else None
+        meta = bdn_meta(a)
+        if meta:
+            c["m"] = meta
+            matched += 1
+        elif "m" in c:
+            del c["m"]
+            cleared += 1
+    # The index is rebuilt too, so a pack built with the old posting cap is brought up to date.
+    kept, avgdl = build_index(doc["chunks"])
+    doc["index"] = encode(kept)
+    doc["avgdl"] = round(avgdl, 2)
+    raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    with gzip.open(path, "wb", compresslevel=9) as fh:
+        fh.write(raw)
+    print(f"refacts: {matched} passages with facts, {cleared} cleared, "
+          f"{sum(1 for c in doc['chunks'] if c.get('m', {}).get('rep'))} asked in 2+ papers")
 
 
 def load_bdniyog(pack, root, analyses=None):
@@ -395,7 +465,13 @@ def main():
     ap.add_argument("--bdniyog", default=BDNIYOG,
                     help="bdniyog scrape data/exams dir (empty string disables it)")
     ap.add_argument("--stats", action="store_true")
+    ap.add_argument("--refacts", metavar="PACK",
+                    help="only rewrite the question facts of an existing pack from the scrape's analysis")
     args = ap.parse_args()
+
+    if args.refacts:
+        refacts(args.refacts, args.bdniyog)
+        return 0
 
     pack = Pack()
     for fn, label in (

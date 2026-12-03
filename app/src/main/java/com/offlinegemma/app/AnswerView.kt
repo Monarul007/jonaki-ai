@@ -157,7 +157,9 @@ fun Answer(
     }
     line.runOutput?.let { RunOutput(it) }
     if (line.sources.isNotEmpty()) Sources(line.sources)
-    if (line.facts.isNotEmpty()) StudyFactsCard(line.facts)
+    // After the answer, not beside a half-written one: it is a footnote to the answer, and appearing
+    // first read as if it were the answer.
+    if (line.done && line.facts.isNotEmpty()) StudyFactsCard(line.facts)
     if (line.done) {
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.offset(x = (-12).dp)) {
         SmallAction(Icons.Rounded.ContentCopy, "Copy reply") { copyToClipboard(context, Markdown.plain(line.text)) }
@@ -615,101 +617,60 @@ private fun toolLabel(t: ToolUse) = when (t.name) {
 }
 
 /**
- * What the past-paper analysis says about the question just answered. Collapsed by default, but the
- * one-line summary is always visible so the card explains itself: how many exams asked it, how often
- * people answered it correctly, and how important the source marks it. Labels say what each number
- * means — "9 exams" alone was not self-explanatory. Everything here comes from the pack.
+ * Where the question just answered was asked before, said in one plain sentence. Owner feedback on
+ * the first version: a titled box with labelled rows ("জেনে রাখুন", "কঠিনতা  স্ট্যান্ডার্ড (মধ্যম
+ * মানের প্রশ্ন)") was hard to understand. Now: "এই প্রশ্নটি আগে ৩টি পরীক্ষায় এসেছে · সহজ প্রশ্ন",
+ * and a tap lists the exams. Only facts true of THIS question (see build_knowledge_pack.bdn_meta).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StudyFactsCard(facts: List<StudyFact>) {
-  if (facts.isEmpty()) return
+  val fact = facts.firstOrNull() ?: return
+  val count = fact.exams.size
+  if (count == 0) return
   var open by remember(facts) { mutableStateOf(false) }
   val scheme = MaterialTheme.colorScheme
+  val level = levelOf(fact.difficulty)
+  val sentence = buildString {
+    append(if (count == 1) "এই প্রশ্নটি আগে এসেছিল: ${fact.exams.first()}" else "এই প্রশ্নটি আগে ${bnNum(count)}টি পরীক্ষায় এসেছে")
+    if (level != null) append(" · ").append(level)
+  }
   Surface(
     color = scheme.surfaceContainerLow,
-    shape = RoundedCornerShape(14.dp),
-    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(12.dp),
+    modifier = Modifier.fillMaxWidth().then(if (count > 1) Modifier.clickable { open = !open } else Modifier),
   ) {
-    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Row(
-        Modifier.fillMaxWidth().clickable { open = !open },
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.Lightbulb, null, Modifier.size(16.dp), tint = Brand.Teal)
-        Spacer(Modifier.width(7.dp))
-        Text(
-          "জেনে রাখুন",
-          style = MaterialTheme.typography.labelLarge,
-          color = Brand.Teal,
-          modifier = Modifier.weight(1f),
-        )
-        Text(
-          if (open) "লুকান" else "বিস্তারিত",
-          style = MaterialTheme.typography.labelSmall,
-          color = scheme.onSurfaceVariant,
-        )
-        Icon(
-          if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-          null,
-          Modifier.size(18.dp),
-          tint = scheme.onSurfaceVariant,
-        )
-      }
-      facts.forEach { fact ->
-        val summary = buildString {
-          if (fact.totalExams.isNotBlank()) append("এই প্রশ্নটি ${fact.totalExams}টি পরীক্ষায় এসেছে")
-          if (fact.accuracy.isNotBlank()) {
-            if (isNotEmpty()) append(" · ")
-            append("সাইটে ${fact.accuracy} উত্তর সঠিক দিয়েছে")
-          }
-        }
-        if (summary.isNotBlank()) {
-          Text(summary, style = MaterialTheme.typography.bodySmall, color = scheme.onSurface)
-        }
-        if (fact.importanceLabel.isNotBlank() || fact.importance > 0) {
-          FactRow("গুরুত্ব", stars(fact.importance) + "  " + fact.importanceLabel)
-        }
-        if (fact.difficulty.isNotBlank()) FactRow("কঠিনতা", fact.difficulty)
-        if (fact.repeated) FactRow("পুনরাবৃত্তি", "একই প্রশ্ন বিভিন্ন পরীক্ষায় বারবার এসেছে")
-        if (fact.importance >= 4) {
-          Text(
-            "পরীক্ষার প্রস্তুতিতে এই প্রশ্নটি অবশ্যই দেখে নিন।",
-            style = MaterialTheme.typography.bodySmall,
-            color = Brand.Teal,
+        Spacer(Modifier.width(8.dp))
+        Text(sentence, style = MaterialTheme.typography.bodySmall, color = scheme.onSurface, modifier = Modifier.weight(1f))
+        if (count > 1) {
+          Icon(
+            if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            contentDescription = if (open) "লুকান" else "কোন কোন পরীক্ষায়",
+            modifier = Modifier.size(18.dp),
+            tint = scheme.onSurfaceVariant,
           )
         }
-        if (open) {
-          if (fact.exams.isNotEmpty()) {
-            Text("যেসব পরীক্ষায় এসেছে:", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-            fact.exams.forEach {
-              Text("•  $it", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-            }
-          }
-          if (fact.advice.isNotBlank()) {
-            Text(fact.advice, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-          }
+      }
+      if (open) {
+        fact.exams.forEach {
+          Text("•  $it", Modifier.padding(start = 24.dp), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
       }
     }
   }
 }
 
-/** "গুরুত্ব  ★★★★★  অতি গুরুত্বপূর্ণ" — the label says what the row is, the value what it means. */
-@Composable
-private fun FactRow(label: String, value: String) {
-  Row(verticalAlignment = Alignment.Top) {
-    Text(
-      label,
-      Modifier.width(74.dp),
-      style = MaterialTheme.typography.labelSmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
-  }
+/** The source's long band names ("স্ট্যান্ডার্ড (মধ্যম মানের প্রশ্ন)") as one everyday word. */
+private fun levelOf(difficulty: String): String? = when {
+  difficulty.startsWith("সহজ") -> "সহজ প্রশ্ন"
+  difficulty.startsWith("স্ট্যান্ডার্ড") -> "মাঝারি প্রশ্ন"
+  difficulty.startsWith("উচ্চতর") || difficulty.contains("কঠিন") -> "কঠিন প্রশ্ন"
+  else -> null
 }
 
-private fun stars(n: Int): String = "★".repeat(n.coerceIn(0, 5)) + "☆".repeat(5 - n.coerceIn(0, 5))
+private fun bnNum(n: Int): String = n.toString().map { c -> if (c in '0'..'9') '০' + (c - '0') else c }.joinToString("")
 
 /** The answer's sources in ONE sideways-scrolling row, numbered like its citations [1], [2]. */
 @Composable

@@ -106,6 +106,22 @@ object Adjudicator {
   }
 
   /**
+   * The asked question IS this key's exam question: [answers], or — for a short question that
+   * [answers] cannot judge ("ইস্ট কি?" has one content word, and binding needs two) — every word of
+   * one is in the other and the two have the same number of words, with the same polarity.
+   */
+  fun sameQuestion(key: Key, question: String): Boolean {
+    if (answers(key, question)) return true
+    val qStem = stemOf(question)
+    val pStem = stemOf(key.question)
+    val q = words(qStem)
+    val p = words(pStem)
+    if (q.isEmpty() || q.size != p.size) return false
+    if (negated(qStem) != negated(pStem)) return false
+    return q.all { w -> p.any { same(it, w) } } && p.all { w -> q.any { same(it, w) } }
+  }
+
+  /**
    * [answers], or the same question in other words: a photo's question whose options are the key
    * question's options. Measured on the pack: "বাংলাদেশে এ পর্যন্ত কতবার জরুরি অবস্থা ঘোষণা করা হয়েছে?"
    * against the key's "…মোট কতবার জরুরি অবস্থা জারী করা হয়েছে?" (three words differ), and the

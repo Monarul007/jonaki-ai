@@ -138,7 +138,7 @@ object Knowledge {
    * the student's: showing them read like a list of things they never chose. Settings names the
    * kind of material instead.
    */
-  private fun sourceLabel(source: String): String = when (source) {
+  fun sourceLabel(source: String): String = when (source) {
     MyFiles.SOURCE -> "your files"
     "nctb-chemistry" -> "textbook"
     "bdniyog", "biddabari", "uttoron", "bpsc-written" -> "exam papers"
@@ -215,7 +215,10 @@ object Knowledge {
       }
       postings[term] = list
     }
-    return Pack(passages, postings, root.optDouble("avgdl", 40.0))
+    // Lengths in the SAME unit as the scorer's `len` (characters). The pack's "avgdl" counts tokens
+    // (34.6 against 259 characters per passage), so every passage looked ~7x longer than average and
+    // the 45%-of-best cut left one candidate: "সিএফসি কী ক্ষতি করে?" never saw its own exam question.
+    return Pack(passages, postings, passages.map { it.text.length }.average().takeIf { it > 0 } ?: 260.0)
   }
 
   /**
@@ -246,6 +249,9 @@ object Knowledge {
     }
     return searchIn(p, query, limit)
   }
+
+  /** [search] over a pack file directly, for tests against the real pack. */
+  internal fun searchFile(f: File, query: String, limit: Int): List<Passage> = searchIn(parse(f), query, limit)
 
   private fun searchIn(p: Pack, query: String, limit: Int): List<Passage> {
     val terms = tokens(query).distinct()

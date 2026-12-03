@@ -28,7 +28,7 @@ DEFAULT_OUT = os.path.join(HERE, "..", "app", "src", "main", "assets", "exam.pac
 
 # The bdniyog.com scrape (185 papers: BCS, NTRCA, primary teacher, ministries, banks) is an
 # optional extra source. Absent -> the pack is exactly what it was before.
-BDNIYOG = os.environ.get("JONAKI_BDNIYOG") or r"E:\AI\litert-lm\Jonaki\bdniyogscrape\data\exams"
+BDNIYOG = os.environ.get("JONAKI_BDNIYOG") or r"D:\practice\litert-lm\bdniyog_scrape\data\exams"
 
 # The study files record whether a paper deducts marks (negativeMarking) but not how long it
 # runs. These are the conventional times for each examination, not scraped values.
@@ -317,6 +317,170 @@ def disambiguate(papers):
             p["titleBn"] = f"{p['titleBn']} - {label}"
 
 
+# The same subject under two spellings splits the browser's subject filter in half: uttoron says
+# "বাংলাদেশ বিষয়াবলী", bdniyog "বাংলাদেশ বিষয়াবস্তু". One name per subject, the commoner one.
+SUBJECT_ALIASES = {
+    "বাংলাদেশ বিষয়াবস্তু": "বাংলাদেশ বিষয়াবলী",
+    "আন্তর্জাতিক বিষয়াবস্তু": "আন্তর্জাতিক বিষয়াবলী",
+    "Bangla": "বাংলা",
+}
+
+# Organisations filed under another body's code. The 18th BCS sits under BPSC (who set it) on the
+# site; for a student it is a BCS paper like every other one.
+_BN_DIGITS = "০১২৩৪৫৬৭৮৯"
+
+
+def _ordinal(n):
+    n = int(n)
+    if 10 <= n % 100 <= 20:
+        return f"{n}th"
+    return f"{n}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th') }".replace(" ", "")
+
+
+# Download-page wording left in the coaching site's titles: "… প্রশ্ন সমাধান পড়ুন ও PDF ডাউনলোড করুন।"
+_TITLE_JUNK = re.compile(r"\s*(?:পড়ুন\s*ও\s*)?(?:PDF|পিডিএফ)(?:\s*ডাউনলোড(?:\s*করুন)?)?\s*[।.]?", re.I)
+
+
+_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def _fix_title(title):
+    # "11st BCS", "12nd BCS", "13rd BCS": English ordinals built by rule, wrong for 11-13.
+    title = re.sub(r"\b(\d+)(st|nd|rd|th)\b", lambda m: _ordinal(m.group(1)), title)
+    title = _TITLE_JUNK.sub(" ", title)
+    title = re.sub(r"\s+সালের\s+প্রশ্ন", " প্রশ্ন", title)
+    return norm(title).rstrip(" -–")
+
+
+def _title_year(*texts):
+    """A plausible exam year written in a title or file name ("২০১৪", "-2014-"), else None."""
+    for text in texts:
+        t = (text or "").translate(_DIGITS)
+        for m in re.finditer(r"(?<!\d)(19[89]\d|20[0-3]\d)(?!\d)", t):
+            return int(m.group(1))
+    return None
+
+
+def polish(papers):
+    """Fixes that make the archive read right, applied to built and re-packed papers alike.
+
+    Measured on the 1.0.32 pack: 81 of 217 papers had no year (every uttoron BCS and biddabari
+    NTRCA paper), so the browser's year filter could never show them; the NTRCA papers carried the
+    scrape day (2025-06-25) as their exam date; "11st/12nd/13rd BCS" titles; one "১০১৪" for 2014;
+    two spellings of the same subject; 23 questions repeated inside their own paper.
+    """
+    fixed = {"titles": 0, "years": 0, "dates": 0, "subjects": 0, "dups": 0, "codes": 0}
+    for p in papers:
+        for k in ("title", "titleBn"):
+            new = _fix_title(p.get(k) or "")
+            if new != p.get(k):
+                p[k] = new
+                fixed["titles"] += 1
+        # The 10th NTRCA was held in 2014; its title says "১০১৪".
+        if "১০১৪" in p.get("titleBn", "") and "2014" in p["id"]:
+            p["titleBn"] = p["titleBn"].replace("১০১৪", "২০১৪")
+            p["title"] = p["title"].replace("১০১৪", "২০১৪")
+            fixed["titles"] += 1
+        # A date shared by a whole folder is the day it was scraped, not an exam date.
+        if p.get("group") == "NTRCA" and not p["id"].startswith("bdn-") and str(p.get("date") or "").startswith("2025-06-25"):
+            p["date"] = ""
+            fixed["dates"] += 1
+        date = str(p.get("date") or "")
+        if re.match(r"^2(\d{4}-\d\d-\d\d)$", date):   # "22021-02-06"
+            p["date"] = date[1:]
+            fixed["dates"] += 1
+        if not p.get("year"):
+            y = year_of(p.get("date")) or _title_year(p["id"], p.get("titleBn"), p.get("title"))
+            if y:
+                p["year"] = y
+                fixed["years"] += 1
+        if not p.get("date") and p.get("year"):
+            p["date"] = str(p["year"])
+        # One date style on the cards: uttoron's "2026-01-30" read beside bdniyog's "18 Apr, 2026".
+        iso = re.match(r"^(\d{4})-(\d\d)-(\d\d)$", str(p.get("date") or ""))
+        if iso:
+            y, mo, dd = iso.groups()
+            # "1989-01-01" is a year the source padded to a date, not 1 January.
+            p["date"] = y if (mo, dd) == ("01", "01") else f"{dd} {_MONTHS[int(mo) - 1]}, {y}"
+            fixed["dates"] += 1
+        # uttoron marks BCS papers negativeMarking=true without a group, which negative_for read as
+        # 0.25; the BCS preliminary deducts 0.5 (the bdniyog copies of the same papers say so).
+        if p.get("category") == "bcs" and p.get("negative") == 0.25:
+            p["negative"] = 0.5
+            fixed["negative"] = fixed.get("negative", 0) + 1
+        if p.get("category") == "bcs" and p.get("code") in ("BPSC", "", None):
+            p["code"] = "BCS"
+            fixed["codes"] += 1
+        # Old sources name the organisation by its code; the browser shows the full name.
+        if p.get("organization") in ("BCS", None, ""):
+            if p.get("category") == "bcs":
+                p["organization"] = "বিসিএস প্রিলিমিনারি ও লিখিত পরীক্ষা"
+        if p.get("organization") == "NTRCA":
+            p["organization"] = "বেসরকারি শিক্ষক নিবন্ধন ও প্রত্যয়ন কর্তৃপক্ষ"
+        seen, kept = set(), []
+        for q in p["questions"]:
+            if q.get("subject") in SUBJECT_ALIASES:
+                q["subject"] = SUBJECT_ALIASES[q["subject"]]
+                fixed["subjects"] += 1
+            key = stem_key(q["text"]) + "|" + "|".join(stem_key(o) for o in q["options"])
+            if key in seen:
+                fixed["dups"] += 1
+                continue
+            seen.add(key)
+            kept.append(q)
+        for i, q in enumerate(kept, 1):
+            q["n"] = i
+        p["questions"] = kept
+        subjects = {}
+        for q in kept:
+            subjects[q["subject"]] = subjects.get(q["subject"], 0) + 1
+        p["subjects"] = [{"name": k, "count": v} for k, v in subjects.items()]
+    # A round with no year in its own title takes it from a sibling paper of the same round
+    # ("১৭তম শিক্ষক নিবন্ধন (স্কুল)" from "১৭তম শিক্ষক নিবন্ধন (প্রভাষক) ২০২২").
+    def round_of(p):
+        m = re.match(r"^\s*([০-৯\d]+)", (p.get("titleBn") or "").translate(_DIGITS))
+        return (p.get("category"), m.group(1)) if m else None
+    years = {}
+    for p in papers:
+        r = round_of(p)
+        if r and p.get("year"):
+            years.setdefault(r, p["year"])
+    for p in papers:
+        r = round_of(p)
+        if not p.get("year") and r in years:
+            p["year"] = years[r]
+            p["date"] = p.get("date") or str(years[r])
+            fixed["years"] += 1
+    print("  polish: " + ", ".join(f"{k} {v}" for k, v in fixed.items()))
+    return papers
+
+
+def load_existing(pack_path):
+    """An already-built exam.pack (+ exam_meta.json beside it) as papers, for --repack.
+
+    The source folders live on the machine that first built the pack; repacking applies
+    [polish] to a pack copied off the phone without them.
+    """
+    with gzip.open(pack_path, "rb") as fh:
+        doc = json.loads(fh.read().decode("utf-8"))
+    meta_path = os.path.join(os.path.dirname(os.path.abspath(pack_path)), "exam_meta.json")
+    metas = {}
+    if os.path.isfile(meta_path):
+        with open(meta_path, encoding="utf-8") as fh:
+            metas = json.load(fh).get("papers", {})
+    papers = []
+    for e in doc["exams"]:
+        m = metas.get(e["id"], {})
+        p = dict(e)
+        p.update({
+            "organization": m.get("o", ""), "code": m.get("c", ""), "grade": m.get("g", ""),
+            "kind": m.get("k", "mcq"), "date": m.get("d", ""), "source_file": e["id"],
+            "questions": doc["questions"].get(e["id"], []),
+        })
+        papers.append(p)
+    return papers
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=DEFAULT_OUT)
@@ -324,15 +488,22 @@ def main():
     ap.add_argument("--bdniyog", default=BDNIYOG,
                     help="bdniyog scrape data/exams dir (empty string disables it)")
     ap.add_argument("--stats", action="store_true")
+    ap.add_argument("--repack", metavar="PACK",
+                    help="re-polish an existing exam.pack (e.g. one pulled off the phone) instead of building")
     args = ap.parse_args()
 
-    papers = []
-    papers += load_papers(os.path.join(args.data, "personal-study", "biddabari"), "NTRCA")
-    papers += load_papers(os.path.join(args.data, "personal-study", "uttoron"), "BCS")
-    if args.bdniyog:
-        seen = {stem_key(q["text"]) for p in papers for q in p["questions"]}
-        papers += load_bdniyog_papers(args.bdniyog, seen)
-    disambiguate(papers)
+    if args.repack:
+        papers = load_existing(args.repack)
+    else:
+        papers = []
+        papers += load_papers(os.path.join(args.data, "personal-study", "biddabari"), "NTRCA")
+        papers += load_papers(os.path.join(args.data, "personal-study", "uttoron"), "BCS")
+        if args.bdniyog:
+            seen = {stem_key(q["text"]) for p in papers for q in p["questions"]}
+            papers += load_bdniyog_papers(args.bdniyog, seen)
+        disambiguate(papers)
+    polish(papers)
+    papers.sort(key=lambda p: (-(p.get("year") or 0), p["title"]))
 
     # Exam ids must be unique: the two folders have separate naming, but a clash would make
     # one paper unopenable, so a duplicate is suffixed rather than silently dropped.

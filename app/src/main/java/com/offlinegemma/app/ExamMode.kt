@@ -1516,6 +1516,17 @@ private fun QuestionBankScreen(
     papers.groupingBy { metas[it.id]?.code?.ifBlank { it.category.uppercase() } ?: it.category.uppercase() }
       .eachCount().entries.sortedByDescending { it.value }.map { it.key }
   }
+  // A code ("MOPME", "DYD", "SPCBL") means nothing to a student; the chip shows the body's name.
+  val orgNames = remember(papers, metas) {
+    papers.mapNotNull { p -> metas[p.id]?.let { m -> m.code.ifBlank { p.category.uppercase() } to m.organization } }
+      .filter { it.second.isNotBlank() }.toMap()
+  }
+  fun orgLabel(code: String): String = if (!bengali) code else when (code) {
+    "BCS" -> "বিসিএস"
+    "NTRCA" -> "শিক্ষক নিবন্ধন (NTRCA)"
+    "MOPME" -> "প্রাথমিক শিক্ষক"
+    else -> orgNames[code] ?: code
+  }
   val years = remember(papers, metas) { papers.mapNotNull { metas[it.id]?.year }.distinct().sortedDescending() }
   val kinds = remember(papers, metas) { papers.map { metas[it.id]?.kind?.ifBlank { "mcq" } ?: "mcq" }.distinct().sorted() }
   val subjects = remember(papers) { papers.flatMap { p -> p.subjects.map { it.name } }.distinct().sorted() }
@@ -1523,16 +1534,19 @@ private fun QuestionBankScreen(
     papers.mapNotNull { metas[it.id]?.grade?.takeIf { g -> g.isNotBlank() } }.distinct().sorted()
   }
 
+  // Digits either way round: "৪৮" finds "48th BCS" and "2014" finds "২০১৪".
+  fun fold(t: String) = t.lowercase().map { c -> if (c in '০'..'৯') '0' + (c - '০') else c }.joinToString("")
+  val needle = fold(q.trim())
   val shown = papers.filter { p ->
     val m = metas[p.id]
-    val hay = (p.title + " " + p.titleBn + " " + (m?.organization ?: "")).lowercase()
-    (q.isBlank() || hay.contains(q.trim().lowercase())) &&
+    val hay = fold(p.title + " " + p.titleBn + " " + (m?.organization ?: "") + " " + (m?.code ?: ""))
+    (needle.isBlank() || needle.split(' ').filter { it.isNotBlank() }.all { hay.contains(it) }) &&
       (org == null || (m?.code?.ifBlank { p.category.uppercase() } ?: p.category.uppercase()) == org) &&
       (year == null || m?.year == year) &&
       (kind == null || (m?.kind?.ifBlank { "mcq" } ?: "mcq") == kind) &&
       (grade == null || m?.grade == grade) &&
       (subject == null || p.subjects.any { it.name == subject })
-  }
+  }.sortedByDescending { metas[it.id]?.year ?: 0 }
 
   BackHandler { onBack() }
 
@@ -1574,7 +1588,7 @@ private fun QuestionBankScreen(
       item {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           item { CategoryChip(t("সব প্রতিষ্ঠান", "All orgs"), org == null) { org = null } }
-          items(orgs) { code -> CategoryChip(code, org == code) { org = if (org == code) null else code } }
+          items(orgs) { code -> CategoryChip(orgLabel(code), org == code) { org = if (org == code) null else code } }
         }
       }
       item {
@@ -1603,7 +1617,7 @@ private fun QuestionBankScreen(
             items(years) { y -> CategoryChip(num(y, bengali), year == y) { year = if (year == y) null else y } }
           }
         }
-        item {
+        if (kinds.size > 1) item {
           LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item { CategoryChip(t("সব ধরন", "All types"), kind == null) { kind = null } }
             items(kinds) { k ->

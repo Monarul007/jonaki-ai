@@ -302,6 +302,10 @@ class MainActivity : ComponentActivity() {
         org.json.JSONObject().put("title", s.title).put("url", s.url)
       }))
       put("figures", org.json.JSONArray(answer?.sources.orEmpty().map { it.title }))
+      // The "জেনে রাখুন" card, so the bench can check it belongs to the asked question.
+      put("facts", org.json.JSONArray(answer?.facts.orEmpty().map { f ->
+        org.json.JSONObject().put("tot", f.totalExams).put("dif", f.difficulty).put("exams", org.json.JSONArray(f.exams))
+      }))
     }
     java.io.File(dir, "$id.json").writeText(out.toString(2))
   }
