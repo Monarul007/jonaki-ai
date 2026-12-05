@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "books": [
+    {
+      "id": "nctb-chemistry-9-10",
+      "title": "রসায়ন",
+      "titleEn": "Chemistry",
+      "classes": [9, 10],
+      "subject": "রসায়ন",
+      "subjectEn": "Chemistry",
+      "category": "textbook",
+      "publisher": "জাতীয় শিক্ষাক্রম ও পাঠ্যপুস্তক বোর্ড",
+      "year": 2026,
+      "cover": "nctb-chemistry-9-10/cover.webp",
+      "note": "মাধ্যমিক, শিক্ষাবর্ষ ২০২৬"
+    }
+  ]
+}

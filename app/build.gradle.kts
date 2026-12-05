@@ -102,6 +102,8 @@ dependencies {
     // release build cannot silently pick up a different runtime.
     implementation(files("${rootProject.projectDir}/third_party/sherpa-onnx-2.0.3.aar"))
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
+    // The library of textbooks (and, later, the visual explainer). A separate module: the app only opens it.
+    implementation(project(":explainer"))
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.work:work-runtime-ktx:2.10.5")
     implementation("androidx.activity:activity-compose:1.10.1")

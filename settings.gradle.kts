@@ -16,3 +16,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "OfflineGemma"
 include(":app")
+// The library and visual explainer: a module of its own, kept apart from the chat app.
+include(":explainer")

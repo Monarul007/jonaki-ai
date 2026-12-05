@@ -1,0 +1,398 @@
+{
+ "version": 1,
+ "id": "nctb-chemistry-9-10",
+ "chapters": [
+  {
+   "n": 1,
+   "title": "রসায়নের ধারণা",
+   "titleEn": "The Concepts of Chemistry",
+   "pages": [
+    1,
+    16
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 2,
+   "title": "পদার্থের অবস্থা",
+   "titleEn": "States of Matter",
+   "pages": [
+    17,
+    34
+   ],
+   "ready": true,
+   "topics": [
+    {
+     "title": "২.১ পদার্থ ও পদার্থের অবস্থা (Matter and States of Matter)",
+     "page": 19,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "২.১.১ কঠিন পদার্থ (Solids)",
+     "page": 19,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "২.১.২ তরল পদার্থ (Liquids)",
+     "page": 19,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "২.১.৩ গ্যাসীয় বা বায়বীয় পদার্থ (Gases)",
+     "page": 19,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "২.২ কণার গতিতত্ত্ব (Kinetic Theory of Particles)",
+     "page": 20,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "২.৩ ব্যাপন (Diffusion)",
+     "page": 21,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "২.৪ নিঃসরণ (Effusion)",
+     "page": 24,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "নিঃসরণের ব্যবহারিক প্রয়োগ (Practical Uses of Effusion)",
+     "page": 24,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "২.৫ মোমবাতির প্রজ্বলন এবং মোমের তিন অবস্থা (Burning of a Candle and the Three States of Wax)",
+     "page": 25,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "২.৬ গলন ও স্ফুটন (Melting and Boiling)",
+     "page": 25,
+     "block": 4,
+     "level": 1
+    },
+    {
+     "title": "২.৭ পাতন এবং ঊর্ধ্বপাতন (Distillation and Sublimation)",
+     "page": 31,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "ঊর্ধ্বপাতন প্রক্রিয়ার প্রয়োগ",
+     "page": 32,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 32,
+     "block": 4,
+     "level": 1
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "title": "পদার্থের গঠন",
+   "titleEn": "Structure of Matter",
+   "pages": [
+    35,
+    58
+   ],
+   "ready": true,
+   "topics": [
+    {
+     "title": "৩.১ মৌলিক ও যৌগিক পদার্থ (Elements and Compounds)",
+     "page": 37,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "মৌলিক পদার্থ",
+     "page": 37,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "যৌগিক পদার্থ",
+     "page": 37,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৩.২ পরমাণু ও অণু (Atoms and Molecules)",
+     "page": 37,
+     "block": 5,
+     "level": 1
+    },
+    {
+     "title": "৩.৩ মৌলের প্রতীক (Symbols of Elements)",
+     "page": 38,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৩.৪ সংকেত (Formula)",
+     "page": 39,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৩.৫ পরমাণুর সাংগঠনিক কণা (The fundamental particles of an atom)",
+     "page": 39,
+     "block": 5,
+     "level": 1
+    },
+    {
+     "title": "৩.৫.১ পারমাণবিক সংখ্যা (Atomic Number)",
+     "page": 40,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "৩.৫.২ ভরসংখ্যা (Mass Number)",
+     "page": 41,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৩.৬ পরমাণুর মডেল (Atomic Model)",
+     "page": 42,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৩.৬.১ রাদারফোর্ডের পরমাণু মডেল",
+     "page": 42,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "রাদারফোর্ডের পরমাণু মডেলের সীমাবদ্ধতা",
+     "page": 42,
+     "block": 9,
+     "level": 2
+    },
+    {
+     "title": "৩.৬.২ বোর পরমাণু মডেল",
+     "page": 43,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "বোরের পরমাণু মডেলের সাফল্য",
+     "page": 45,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "বোরের পরমাণু মডেলের সীমাবদ্ধতা",
+     "page": 45,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "৩.৭ পরমাণুর শক্তিস্তরে ইলেকট্রন বিন্যাস (Orbital Electronic Configuration of Atoms)",
+     "page": 45,
+     "block": 9,
+     "level": 1
+    },
+    {
+     "title": "৩.৭.১ উপশক্তিস্তরের ধারণা",
+     "page": 47,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "৩.৭.২ পরমাণুতে ইলেকট্রন বিন্যাসের নীতি",
+     "page": 48,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "৩.৭.৩ ইলেকট্রন বিন্যাসের সাধারণ নিয়মের কিছু ব্যতিক্রম",
+     "page": 50,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "৩.৮ আইসোটোপ (Isotopes)",
+     "page": 50,
+     "block": 8,
+     "level": 1
+    },
+    {
+     "title": "৩.৯ পারমাণবিক ভর বা আপেক্ষিক পারমাণবিক ভর (Atomic Mass or Relative Atomic Mass)",
+     "page": 51,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "৩.৯.১ আইসোটোপের শতকরা হার থেকে মৌলের গড় আপেক্ষিক পারমাণবিক ভর",
+     "page": 52,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "মৌলের গড় আপেক্ষিক পারমাণবিক ভর নির্ণয়ের প্রয়োগ",
+     "page": 53,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৩.৯.২ আপেক্ষিক পারমাণবিক ভর থেকে আপেক্ষিক আণবিক ভর নির্ণয়",
+     "page": 53,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "৩.১০ তেজস্ক্রিয় আইসোটোপ ও তাদের ব্যবহার (Radioactive Isotopes and Their Uses)",
+     "page": 54,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৩.১০.১ চিকিৎসাক্ষেত্রে",
+     "page": 54,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৩.১০.২ কৃষিক্ষেত্রে",
+     "page": 55,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৩.১০.৩ বিদ্যুৎ উৎপাদনে",
+     "page": 55,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "৩.১০.৪ তেজস্ক্রিয় আইসোটোপের ক্ষতিকর প্রভাব",
+     "page": 56,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 57,
+     "block": 0,
+     "level": 1
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "title": "পর্যায় সারণি",
+   "titleEn": "Periodic Table",
+   "pages": [
+    59,
+    81
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 5,
+   "title": "রাসায়নিক বন্ধন",
+   "titleEn": "Chemical Bonds",
+   "pages": [
+    82,
+    108
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 6,
+   "title": "মোলের ধারণা ও রাসায়নিক গণনা",
+   "titleEn": "Concept of Mole and Chemical Counting",
+   "pages": [
+    109,
+    141
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 7,
+   "title": "রাসায়নিক বিক্রিয়া",
+   "titleEn": "Chemical Reactions",
+   "pages": [
+    142,
+    167
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 8,
+   "title": "রসায়ন ও শক্তি",
+   "titleEn": "Chemistry and Energy",
+   "pages": [
+    168,
+    205
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 9,
+   "title": "এসিড-ক্ষারক সমতা",
+   "titleEn": "Acid-Base Balance",
+   "pages": [
+    206,
+    232
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 10,
+   "title": "খনিজ সম্পদ: ধাতু-অধাতু",
+   "titleEn": "Mineral Resources: Metals-Nonmetals",
+   "pages": [
+    233,
+    260
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 11,
+   "title": "খনিজ সম্পদ: জীবাশ্ম",
+   "titleEn": "Mineral Resources: Fossils",
+   "pages": [
+    261,
+    286
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 12,
+   "title": "আমাদের জীবনে রসায়ন",
+   "titleEn": "Chemistry in Our Lives",
+   "pages": [
+    287,
+    304
+   ],
+   "ready": false,
+   "topics": []
+  }
+ ]
+}

@@ -25,7 +25,7 @@ import com.offlinegemma.app.ui.AppTheme
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
-enum class Screen { SETUP, CHAT, EXAM, BANK, SETTINGS, ABOUT }
+enum class Screen { SETUP, CHAT, EXAM, BANK, LIBRARY, SETTINGS, ABOUT }
 
 class MainActivity : ComponentActivity() {
   private val screenState = mutableStateOf<Screen?>(null)
@@ -419,6 +419,7 @@ class MainActivity : ComponentActivity() {
                 onTalk = { startTalk() },
                 onExam = { app.exam.backToList(); examFromBank = false; screen = Screen.EXAM },
                 onBank = { screen = Screen.BANK },
+                onLibrary = { screen = Screen.LIBRARY },
               )
               // Exam mode keeps its own phase (list/brief/runner/result/review); the screen only
               // hands it the back-out path.
@@ -435,6 +436,9 @@ class MainActivity : ComponentActivity() {
                 onBack = { screen = Screen.CHAT },
                 onTimedExam = { p -> app.exam.openBrief(p); examFromBank = true; screen = Screen.EXAM },
               )
+              // The library keeps its own back stack (shelf / contents / reader) and calls back here
+              // only when back is pressed on the shelf.
+              Screen.LIBRARY -> com.offlinegemma.explainer.LibraryScreen(app.library, onExit = { screen = Screen.CHAT })
               Screen.SETTINGS -> SettingsScreen(app, onBack = { screen = Screen.CHAT }, onAbout = { screen = Screen.ABOUT }, onModelDeleted = { screen = Screen.SETUP })
               Screen.ABOUT -> AboutScreen(onBack = { screen = Screen.SETTINGS })
             }
