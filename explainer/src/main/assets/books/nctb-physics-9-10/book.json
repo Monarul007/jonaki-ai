@@ -1,0 +1,622 @@
+{
+ "version": 1,
+ "id": "nctb-physics-9-10",
+ "chapters": [
+  {
+   "n": 1,
+   "title": "ভৌত রাশি এবং তাদের পরিমাপ",
+   "titleEn": "Physical Quantities and Their Measurement",
+   "pages": [
+    1,
+    31
+   ],
+   "ready": true,
+   "topics": [
+    {
+     "title": "১.১ পদার্থবিজ্ঞান (Physics)",
+     "page": 3,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১.২ পদার্থবিজ্ঞানের পরিসর (Scope of Physics)",
+     "page": 3,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "১.৩ পদার্থবিজ্ঞানের ক্রমবিকাশ (Development of Physics)",
+     "page": 5,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "১.৩.১ আদি পর্ব (গ্রিক, ভারতবর্ষ, চীন এবং মুসলিম সভ্যতার অবদান)",
+     "page": 5,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১.৩.২ বিজ্ঞানের উত্থানপর্ব",
+     "page": 7,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "১.৩.৩ আধুনিক পদার্থবিজ্ঞানের সূচনা",
+     "page": 8,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "১.৩.৪ সাম্প্রতিক পদার্থবিজ্ঞান",
+     "page": 9,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১.৩.৫ জগদীশচন্দ্র বসুর অবদান (Contributions of Jagadish Chandra Bose)",
+     "page": 10,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "১.৪ পদার্থবিজ্ঞানের উদ্দেশ্য (Objectives of Physics)",
+     "page": 11,
+     "block": 6,
+     "level": 1
+    },
+    {
+     "title": "১.৪.১ প্রকৃতির রহস্য উদঘাটন",
+     "page": 12,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "১.৪.২ প্রকৃতির নিয়মগুলো জানা",
+     "page": 12,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "১.৪.৩ প্রাকৃতিক নিয়ম ব্যবহার করে প্রযুক্তির বিকাশ",
+     "page": 13,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "১.৫ ভৌত রাশি এবং তাদের পরিমাপ (Physical Quantities and Their Measurement)",
+     "page": 14,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১.৫.১ পরিমাপের একক (Units of Measurements)",
+     "page": 15,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "১.৫.২ উপসর্গ বা গুণিতক (Prefix)",
+     "page": 17,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "১.৫.৩ মাত্রা (Dimension)",
+     "page": 18,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১.৫.৪ বৈজ্ঞানিক প্রতীক ও সংকেত (Scientific Symbols and Notations)",
+     "page": 19,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "১.৬ পরিমাপের যন্ত্রপাতি (Measuring Instruments)",
+     "page": 20,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১.৬.১ স্কেল (Scale) বা রুলার (Ruler)",
+     "page": 20,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "স্লাইড/ভার্নিয়ার ক্যালিপার্স (Slide Calipers/Vernier Calipers)",
+     "page": 20,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "স্ক্রু-গেইজ (Screw Gauge)",
+     "page": 22,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "১.৬.২ ব্যালান্স (ভর মাপার যন্ত্র)",
+     "page": 23,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "১.৬.৩ থামা ঘড়ি (Stop Watch)",
+     "page": 23,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১.৭ পরিমাপের ত্রুটি ও নির্ভুলতা (Error and accuracy of measurements)",
+     "page": 26,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 29,
+     "block": 0,
+     "level": 1
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "title": "গতি",
+   "titleEn": "Motion",
+   "pages": [
+    32,
+    61
+   ],
+   "ready": true,
+   "topics": [
+    {
+     "title": "২.১ স্থিতি এবং গতি (Rest and Motion)",
+     "page": 34,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "২.২ বিভিন্ন প্রকার গতি (Different Types of Motion)",
+     "page": 35,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "সরলরৈখিক গতি (Linear Motion)",
+     "page": 36,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "ঘূর্ণন গতি (Circular Motion)",
+     "page": 36,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "চলন গতি (Translational Motion)",
+     "page": 36,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "পর্যায়বৃত্ত গতি (Periodic Motion)",
+     "page": 37,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "সরল স্পন্দন গতি (Simple Harmonic Motion)",
+     "page": 37,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "২.৩ স্কেলার ও ভেক্টর রাশি (Scalar and Vector Quantities)",
+     "page": 38,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "২.৪ দূরত্ব ও সরণ (Distance and Displacement)",
+     "page": 39,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "২.৫ দ্রুতি এবং বেগ (Speed and Velocity)",
+     "page": 40,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "২.৬ ত্বরণ (Acceleration)",
+     "page": 43,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "২.৭ গতির সমীকরণ (Equations of Motion)",
+     "page": 45,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "২.৮ পড়ন্ত বস্তুর সূত্র (Laws of Falling Bodies)",
+     "page": 48,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 59,
+     "block": 0,
+     "level": 1
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "title": "বল",
+   "titleEn": "Force",
+   "pages": [
+    62,
+    97
+   ],
+   "ready": true,
+   "topics": [
+    {
+     "title": "৩.১ জড়তা এবং বলের ধারণা: নিউটনের প্রথম গতি সূত্র (Inertia and Concept of Force: Newton’s First Law of Motion)",
+     "page": 64,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৩.১.১ জড়তা (Inertia)",
+     "page": 64,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "৩.১.২ বল (Force)",
+     "page": 67,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৩.২ মৌলিক বলের প্রকৃতি (Nature of Fundamental Forces)",
+     "page": 67,
+     "block": 4,
+     "level": 1
+    },
+    {
+     "title": "৩.২.১ মহাকর্ষ বল (Gravitational Force)",
+     "page": 68,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৩.২.২ তড়িৎ চৌম্বক বল বা বিদ্যুৎ চৌম্বকীয় বল (Electromagnetic Force)",
+     "page": 68,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৩.২.৩ দুর্বল নিউক্লীয় বল (Weak Nuclear Force)",
+     "page": 68,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "৩.২.৪ সবল নিউক্লীয় বল (Strong Nuclear Force)",
+     "page": 69,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৩.৩ বলের সাম্যাবস্থা ও অসাম্যাবস্থা (Balanced and Unbalanced Forces)",
+     "page": 69,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "৩.৪ ভরবেগ (Momentum)",
+     "page": 71,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৩.৫ সংঘর্ষ (Collision)",
+     "page": 72,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "৩.৫.১ ভরবেগ এবং শক্তির সংরক্ষণশীলতা (Conservation of Momentum and Energy)",
+     "page": 72,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৩.৫.২ নিরাপদ ভ্রমণ: বেগ ও বল (Safe journey: Velocity and Force)",
+     "page": 74,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৩.৬ বস্তুর গতির উপর বলের প্রভাব: নিউটনের দ্বিতীয় গতি সূত্র (Effect of Force on Motion: Newton’s Second Law of Motion)",
+     "page": 75,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "৩.৭ মহাকর্ষ বল (Gravitational Force)",
+     "page": 78,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "৩.৮ নিউটনের তৃতীয় গতি সূত্র (Newton’s Third Law of Motion)",
+     "page": 84,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৩.৯ ঘর্ষণ বল (Frictional Force)",
+     "page": 88,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৩.৯.১ ঘর্ষণের প্রকারভেদ (Types of Friction)",
+     "page": 89,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "৩.৯.২ গতির উপর ঘর্ষণের প্রভাব (Effect of Friction on Motion)",
+     "page": 91,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৩.৯.৩ ঘর্ষণ কমানো-বাড়ানো",
+     "page": 93,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৩.৯.৪ ঘর্ষণ: একটি প্রয়োজনীয় উপদ্রব (Friction: An Essential Hazard)",
+     "page": 94,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 94,
+     "block": 8,
+     "level": 1
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "title": "কাজ, ক্ষমতা ও শক্তি",
+   "titleEn": "Work, Power and Energy",
+   "pages": [
+    98,
+    126
+   ],
+   "ready": true,
+   "topics": [
+    {
+     "title": "৪.১ কাজ (Work)",
+     "page": 100,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৪.২ শক্তি (Energy)",
+     "page": 101,
+     "block": 4,
+     "level": 1
+    },
+    {
+     "title": "৪.৩ শক্তির বিভিন্ন রূপ (Different Forms of Energy)",
+     "page": 103,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৪.৩.১ গতিশক্তি (Kinetic Energy)",
+     "page": 103,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "৪.৩.২ বিভব শক্তি (Potential Energy)",
+     "page": 106,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৪.৪ শক্তির বিভিন্ন উৎস (Sources of Energy)",
+     "page": 110,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৪.৪.১ অনবায়নযোগ্য শক্তি (Non-Renewable Energy)",
+     "page": 110,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "৪.৪.২ নবায়নযোগ্য শক্তি (Renewable Energy)",
+     "page": 111,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৪.৪.৩ শক্তির রূপান্তর এবং পরিবেশের উপর প্রভাব (Transformation of Energy and Its Effect on the Environment)",
+     "page": 113,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৪.৫ শক্তির নিত্যতা এবং রূপান্তর (Conservation and Conversion of Energy)",
+     "page": 114,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৪.৫.১ শক্তির নিত্যতা (Conservation of Energy)",
+     "page": 114,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৪.৫.২ শক্তির রূপান্তর (Conversion of Energy)",
+     "page": 115,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৪.৬ ভর ও শক্তির সম্পর্ক (Relation between mass and energy)",
+     "page": 118,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "৪.৭ ক্ষমতা (Power)",
+     "page": 120,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৪.৮ কর্মদক্ষতা (Efficiency)",
+     "page": 120,
+     "block": 7,
+     "level": 1
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 123,
+     "block": 0,
+     "level": 1
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "title": "পদার্থের অবস্থা ও চাপ",
+   "titleEn": "States of Matter and Pressure",
+   "pages": [
+    127,
+    158
+   ],
+   "ready": false,
+   "topics": [
+    {
+     "title": "৫.১ চাপ (Pressure)",
+     "page": 129,
+     "block": 0,
+     "level": 1
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "title": "বস্তুর ওপর তাপের প্রভাব",
+   "titleEn": "Effect of Heat on Matter",
+   "pages": [
+    159,
+    185
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 7,
+   "title": "তরঙ্গ ও শব্দ",
+   "titleEn": "Waves and Sound",
+   "pages": [
+    186,
+    209
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 8,
+   "title": "আলোর প্রতিফলন",
+   "titleEn": "Reflection of Light",
+   "pages": [
+    210,
+    240
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 9,
+   "title": "আলোর প্রতিসরণ",
+   "titleEn": "Refraction of Light",
+   "pages": [
+    241,
+    269
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 10,
+   "title": "স্থির বিদ্যুৎ",
+   "titleEn": "Static Electricity",
+   "pages": [
+    270,
+    297
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 11,
+   "title": "চল বিদ্যুৎ",
+   "titleEn": "Current Electricity",
+   "pages": [
+    298,
+    328
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 12,
+   "title": "বিদ্যুতের চৌম্বক ক্রিয়া",
+   "titleEn": "Magnetic Effects of Electric Current",
+   "pages": [
+    329,
+    345
+   ],
+   "ready": false,
+   "topics": []
+  },
+  {
+   "n": 13,
+   "title": "তেজস্ক্রিয়তা ও ইলেকট্রনিকস",
+   "titleEn": "Radioactivity and Electronics",
+   "pages": [
+    346,
+    360
+   ],
+   "ready": false,
+   "topics": []
+  }
+ ]
+}

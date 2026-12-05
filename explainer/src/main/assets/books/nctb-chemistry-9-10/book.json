@@ -10,8 +10,57 @@
     1,
     16
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "১.১ রসায়ন পরিচিতি (Introduction to Chemistry)",
+     "page": 3,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "Chemistry শব্দের উৎপত্তি",
+     "page": 4,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "১.২ রসায়নের পরিধি বা ক্ষেত্রসমূহ (The Scope of Chemistry)",
+     "page": 5,
+     "block": 4,
+     "level": 1
+    },
+    {
+     "title": "১.৩ রসায়নের সাথে বিজ্ঞানের অন্যান্য শাখার সম্পর্ক (Relationship Between Chemistry and Other Branches of Science)",
+     "page": 7,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "১.৪ রসায়ন পাঠের গুরুত্ব (The Importance of Studying Chemistry)",
+     "page": 8,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "১.৫ রসায়নে অনুসন্ধান বা গবেষণা প্রক্রিয়া (The Process of Research in Chemistry)",
+     "page": 9,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "১.৬ রসায়ন পরীক্ষাগার ব্যবহারে ও পরীক্ষাগারে ব্যবহৃত বিভিন্ন রাসায়নিক দ্রব্য ব্যবহারে সতর্কতা গ্রহণ (Safety Measures in Chemistry Laboratory and in Use of Chemicals)",
+     "page": 11,
+     "block": 4,
+     "level": 1
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 14,
+     "block": 6,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 2,
@@ -303,8 +352,81 @@
     59,
     81
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "৪.১ পর্যায় সারণির পটভূমি (Background of Periodic Table)",
+     "page": 61,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৪.২ পর্যায় সারণির বৈশিষ্ট্য (Characteristics of the Periodic Table)",
+     "page": 64,
+     "block": 5,
+     "level": 1
+    },
+    {
+     "title": "৪.৩ ইলেকট্রন বিন্যাস থেকে পর্যায় সারণিতে মৌলের অবস্থান নির্ণয় (Determination of the Position of Elements in the Periodic Table from Their Electronic Configuration)",
+     "page": 66,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "পর্যায় নম্বর বের করার নিয়ম",
+     "page": 66,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "গ্রুপ নম্বর বের করার নিয়ম",
+     "page": 66,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "৪.৪ ইলেকট্রন বিন্যাসই পর্যায় সারণির মূল ভিত্তি (Electronic Configurations of Elements are the Main Basis of the Periodic Table)",
+     "page": 68,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "৪.৫ পর্যায় সারণির কিছু ব্যতিক্রম (Some Exceptions in the Periodic Table)",
+     "page": 69,
+     "block": 5,
+     "level": 1
+    },
+    {
+     "title": "৪.৬ মৌলের পর্যায়বৃত্ত ধর্ম (Periodic Properties of Elements)",
+     "page": 70,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "৪.৭ বিভিন্ন গ্রুপে উপস্থিত মৌলগুলোর বিশেষ নাম (The Special Names of Elements Present in Various Groups)",
+     "page": 73,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "৪.৮ পর্যায় সারণির সুবিধা (Advantages of the Periodic Table)",
+     "page": 75,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৪.৯ পর্যায় সারণির একই গ্রুপের মৌলগুলো একই রকম রাসায়নিক ধর্ম প্রদর্শন করে (Elements in the Same Group in the Periodic Table Show similar Chemical Properties)",
+     "page": 76,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 80,
+     "block": 0,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 5,
@@ -314,8 +436,129 @@
     82,
     108
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "৫.১ যোজ্যতা ইলেকট্রন (Valence Electrons)",
+     "page": 84,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৫.২ যোজনী বা যোজ্যতা (Valency)",
+     "page": 85,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৫.৩ যৌগমূলক ও তাদের যোজনী (Radicals and Their Valencies)",
+     "page": 87,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৫.৪ যৌগের রাসায়নিক সংকেত (Chemical Formula of Compounds)",
+     "page": 87,
+     "block": 5,
+     "level": 1
+    },
+    {
+     "title": "রাসায়নিক সংকেত লেখার নিয়ম",
+     "page": 88,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৫.৫ আণবিক সংকেত ও গাঠনিক সংকেত (Molecular Formula and Structural Formula)",
+     "page": 89,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৫.৬ অষ্টক ও দুই-এর নিয়ম (Octet and Duet Rules)",
+     "page": 90,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৫.৭ নিষ্ক্রিয় গ্যাস এবং এর স্থিতিশীলতা (Inert Gases and their Stability)",
+     "page": 91,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "৫.৮ রাসায়নিক বন্ধন ও রাসায়নিক বন্ধন গঠনের কারণ (Chemical Bonds and the Causes of Their Formation)",
+     "page": 92,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৫.৯ ক্যাটায়ন ও অ্যানায়ন (Cations and Anions)",
+     "page": 92,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "৫.১০ আয়নিক বন্ধন বা তড়িৎযোজী বন্ধন (Ionic Bond or Electrovalent Bond)",
+     "page": 94,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "৫.১১ সমযোজী বন্ধন (Covalent Bond)",
+     "page": 97,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৫.১২ আয়নিক ও সমযোজী যৌগের বৈশিষ্ট্য (Characteristics of Ionic and Covalent Bonds)",
+     "page": 100,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "(a) গলনাঙ্ক ও স্ফুটনাঙ্ক (Melting Point and Boiling Point)",
+     "page": 100,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "(b) দ্রাব্যতা/ দ্রবণীয়তা (Solubility)",
+     "page": 101,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "(c) বিদ্যুৎ পরিবাহিতা (Electrical Conductivity):",
+     "page": 102,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "৫.১৩ ধাতব বন্ধন (Metallic Bond)",
+     "page": 104,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "ধাতুর বিদ্যুৎ পরিবাহিতা",
+     "page": 105,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "ধাতুর তাপ পরিবাহিতা",
+     "page": 105,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 106,
+     "block": 1,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 6,
@@ -325,8 +568,123 @@
     109,
     141
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "৬.১ মোল (Mole)",
+     "page": 111,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "অণুর আণবিক ভর বের করার পদ্ধতি",
+     "page": 111,
+     "block": 13,
+     "level": 2
+    },
+    {
+     "title": "৬.১.১ গ্যাসের মোলার আয়তন",
+     "page": 113,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৬.১.২ মোল এবং আণবিক সংকেত",
+     "page": 114,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৬.১.৩ মোলার দ্রবণ",
+     "page": 115,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "বিভিন্ন মোলারিটির দ্রবণ প্রস্তুতকরণ",
+     "page": 116,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "৬.২ যৌগে মৌলের শতকরা সংযুতি (The Percentage Composition of Elements in Compounds)",
+     "page": 119,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "৬.২.১ শতকরা সংযুতি এবং স্থূল সংকেত",
+     "page": 121,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "শতকরা সংযুতি থেকে স্থূল সংকেত নির্ণয়",
+     "page": 121,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "৬.২.২ শতকরা সংযুতি থেকে যৌগের আণবিক সংকেত নির্ণয়",
+     "page": 124,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "আণবিক সংকেত থেকে স্থূল সংকেত নির্ণয়",
+     "page": 125,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৬.৩ রাসায়নিক বিক্রিয়া ও রাসায়নিক সমীকরণ (Chemical Reactions and Chemical Equations)",
+     "page": 125,
+     "block": 9,
+     "level": 1
+    },
+    {
+     "title": "রাসায়নিক বিক্রিয়া",
+     "page": 125,
+     "block": 10,
+     "level": 2
+    },
+    {
+     "title": "৬.৩.১ রাসায়নিক সমীকরণের সমতাকরণ",
+     "page": 127,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "বিক্রিয়া সমতাকরণের পদ্ধতি",
+     "page": 128,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৬.৩.২ মোল এবং রাসায়নিক সমীকরণ",
+     "page": 130,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "৬.৪ লিমিটিং বিক্রিয়ক (Limiting Reactant)",
+     "page": 132,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "৬.৫ উৎপাদের শতকরা পরিমাণ হিসাব (Calculation of the Percentage of Yield)",
+     "page": 134,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 140,
+     "block": 0,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 7,
@@ -336,8 +694,219 @@
     142,
     167
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "৭.১ পদার্থের পরিবর্তন (Changes of Matter)",
+     "page": 144,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৭.১.১ ভৌত পরিবর্তন",
+     "page": 144,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "৭.১.২ রাসায়নিক পরিবর্তন",
+     "page": 144,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "৭.২ রাসায়নিক বিক্রিয়ার শ্রেণিবিভাগ (Classification of Chemical Reactions)",
+     "page": 145,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "৭.২.১ রাসায়নিক বিক্রিয়ার দিক",
+     "page": 145,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "একমুখী বিক্রিয়া (Irreversible Reactions)",
+     "page": 145,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "উভমুখী বিক্রিয়া (Reversible Reactions)",
+     "page": 145,
+     "block": 10,
+     "level": 2
+    },
+    {
+     "title": "৭.২.২ রাসায়নিক বিক্রিয়ায় তাপের পরিবর্তন",
+     "page": 146,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "তাপোৎপাদী বিক্রিয়া (Exothermic Reactions)",
+     "page": 146,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "তাপহারী বিক্রিয়া বা তাপশোষী বিক্রিয়া (Endothermic Reactions)",
+     "page": 147,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "৭.২.৩ ইলেকট্রন স্থানান্তর",
+     "page": 147,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "রেডক্স (Redox) বিক্রিয়া",
+     "page": 147,
+     "block": 9,
+     "level": 2
+    },
+    {
+     "title": "H_{2}SO_{4} এ S এর জারণ সংখ্যা নির্ণয়:",
+     "page": 150,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "জারণ-বিজারণ একটি যুগপৎ ক্রিয়া",
+     "page": 151,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "নন-রেডক্স (Non Redox) বিক্রিয়া",
+     "page": 153,
+     "block": 9,
+     "level": 2
+    },
+    {
+     "title": "৭.৩ বিশেষ ধরনের রাসায়নিক বিক্রিয়া (Special Types of Chemical Reactions)",
+     "page": 156,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "আর্দ্র বিশ্লেষণ বিক্রিয়া বা পানি বিশ্লেষণ (Hydrolysis) বিক্রিয়া",
+     "page": 156,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "পানিযোজন (Hydration) বিক্রিয়া",
+     "page": 156,
+     "block": 9,
+     "level": 2
+    },
+    {
+     "title": "সমানুকরণ (Isomerisation) বিক্রিয়া",
+     "page": 157,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "পলিমারকরণ (Polymerization) বিক্রিয়া",
+     "page": 157,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "৭.৪ বাস্তব ক্ষেত্রে সংঘটিত কয়েকটি রাসায়নিক বিক্রিয়ার উদাহরণ (Examples of a Few Real Life Chemical Reactions)",
+     "page": 158,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৭.৪.১ বাস্তব ক্ষেত্রে সংঘটিত রাসায়নিক বিক্রিয়া",
+     "page": 158,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "1. লোহায় মরিচা পড়া",
+     "page": 158,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "2. তামা (Cu) ও অ্যালুমিনিয়াম (Al) এর ক্ষয়রোধ",
+     "page": 158,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "3. পিঁপড়া বা মৌমাছির কামড়ের জ্বালা নিরাময়",
+     "page": 158,
+     "block": 10,
+     "level": 2
+    },
+    {
+     "title": "4. শ্বসন প্রক্রিয়ার মাধ্যমে শক্তি উৎপাদন",
+     "page": 159,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "5. জ্বালানি হিসেবে প্রাকৃতিক গ্যাস",
+     "page": 159,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "৭.৪.২ বাস্তব ক্ষেত্রে সংঘটিত কতিপয় ক্ষতিকর বিক্রিয়া রোধ করার উপায়",
+     "page": 159,
+     "block": 9,
+     "level": 2
+    },
+    {
+     "title": "৭.৫ বিক্রিয়ার গতিবেগ বা বিক্রিয়ার হার (Rate of Reaction)",
+     "page": 160,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "৭.৫.১ লা-শাতেলিয়ার নীতি (Le Chatelier’s Principle)",
+     "page": 162,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "লা-শাতেলিয়ার নীতির ব্যাখ্যা",
+     "page": 163,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "সাম্যাবস্থার উপর তাপের প্রভাব",
+     "page": 163,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "সাম্যাবস্থার উপর চাপের প্রভাব",
+     "page": 164,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "সাম্যাবস্থার উপর ঘনমাত্রার প্রভাব",
+     "page": 165,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 165,
+     "block": 3,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 8,
@@ -347,8 +916,351 @@
     168,
     205
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "৮.১ রাসায়নিক শক্তি (Chemical Energy)",
+     "page": 170,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৮.১.১ রাসায়নিক শক্তির উৎস",
+     "page": 170,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "বন্ধন শক্তি (Bond Energy)",
+     "page": 170,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "আন্তঃআণবিক শক্তি",
+     "page": 170,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "রাসায়নিক বিক্রিয়ায় শক্তির রূপান্তর",
+     "page": 171,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "শক্তি পরিমাপের একক",
+     "page": 171,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "৮.১.২ তাপের পরিবর্তনের ভিত্তিতে রাসায়নিক বিক্রিয়ার শ্রেণিবিভাগ",
+     "page": 171,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "তাপোৎপাদী বিক্রিয়া (Exothermic Reactions)",
+     "page": 172,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "তাপহারী বিক্রিয়া (Endothermic Reactions)",
+     "page": 173,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "৮.১.৩ বন্ধন শক্তি হিসাব করে রাসায়নিক বিক্রিয়ায় তাপের পরিবর্তনের হিসাব",
+     "page": 174,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "৮.২ রাসায়নিক শক্তির ব্যবহার (Uses of Chemical Energy)",
+     "page": 176,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৮.২.১ রাসায়নিক শক্তিকে অন্য প্রকারের শক্তিতে রূপান্তর",
+     "page": 176,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "জ্বালানি পোড়ানো",
+     "page": 176,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "আতশ-বাজি",
+     "page": 176,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "ড্রাই সেল",
+     "page": 176,
+     "block": 9,
+     "level": 2
+    },
+    {
+     "title": "ডেনিয়েল সেল",
+     "page": 177,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৮.২.২ রাসায়নিক শক্তি থেকে রূপান্তরিত বিভিন্ন শক্তির ব্যবহার",
+     "page": 177,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "৮.২.৩ রাসায়নিক শক্তির যথাযথ ব্যবহার",
+     "page": 178,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৮.২.৪ জ্বালানির বিশুদ্ধতার গুরুত্ব",
+     "page": 179,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৮.২.৫ রাসায়নিক শক্তি ব্যবহারের নেতিবাচক প্রভাব",
+     "page": 180,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৮.২.৬ ইথানলকে জ্বালানি হিসেবে ব্যবহার",
+     "page": 180,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "৮.৩ তড়িৎ-রাসায়নিক প্রক্রিয়া (Electro-chemical process)",
+     "page": 181,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৮.৩.১ তড়িৎ রাসায়নিক কোষ (Electrochemical cell)",
+     "page": 181,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "বিদ্যুৎ পরিবাহী (Conductor)",
+     "page": 181,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "ইলেকট্রনীয় বিদ্যুৎ পরিবাহী (Electronic Conductor)",
+     "page": 181,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "তড়িৎ বিশ্লেষ্য (Electrolyte)",
+     "page": 182,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "তড়িৎদ্বার (Electrode)",
+     "page": 182,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "৮.৩.২ তড়িৎ বিশ্লেষ্য কোষ, তড়িৎ বিশ্লেষণ ও তড়িৎ বিশ্লেষণের কৌশল",
+     "page": 182,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "গলিত সোডিয়াম ক্লোরাইডের তড়িৎ বিশ্লেষণের কৌশল",
+     "page": 183,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "লিটমাস পেপারের সাহায্যে অ্যানোডের ক্লোরিন গ্যাস শনাক্তকরণ",
+     "page": 183,
+     "block": 11,
+     "level": 2
+    },
+    {
+     "title": "গাঢ় NaCl দ্রবণের তড়িৎ বিশ্লেষণ",
+     "page": 184,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "ক্যাথোড তড়িৎদ্বারে বিক্রিয়া",
+     "page": 184,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "অ্যানোড তড়িৎদ্বারে বিক্রিয়া",
+     "page": 184,
+     "block": 11,
+     "level": 2
+    },
+    {
+     "title": "(i) ক্যাটায়ন বা অ্যানায়নের চার্জমুক্ত হওয়ার প্রবণতা",
+     "page": 185,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "(ii) ক্যাটায়ন ও অ্যানায়নের ঘনমাত্রার প্রভাব",
+     "page": 186,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "(iii) তড়িৎদ্বারের প্রকৃতি",
+     "page": 186,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "বিশুদ্ধ পানির তড়িৎ বিশ্লেষণ",
+     "page": 186,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "৮.৩.৩ তড়িৎ বিশ্লেষণের ব্যবহার",
+     "page": 187,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "তড়িৎ বিশ্লেষণে উৎপাদিত পদার্থের বাণিজ্যিক ব্যবহার",
+     "page": 189,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৮.৪ রাসায়নিক বিক্রিয়ার মাধ্যমে বিদ্যুৎ উৎপাদন (Production of Electricity by Chemical Reaction)",
+     "page": 190,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "গ্যালভানিক কোষ বা ভোল্টায়িক কোষ (Galvanic Cell or Voltaic Cell)",
+     "page": 190,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "ডেনিয়েল কোষ (Daniell cell)",
+     "page": 190,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "গ্যালভানিক কোষে অ্যানোড এবং ক্যাথোড শনাক্তকরণ",
+     "page": 193,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "অ্যানোডে জারণ অর্ধবিক্রিয়া:",
+     "page": 193,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "ক্যাথোডে বিজারণ অর্ধবিক্রিয়া:",
+     "page": 193,
+     "block": 10,
+     "level": 2
+    },
+    {
+     "title": "লবণ সেতু ও তার ব্যবহার",
+     "page": 194,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "ড্রাই সেল",
+     "page": 195,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "ড্রাই সেলের গঠন, রাসায়নিক বিক্রিয়া ও বিদ্যুৎ উৎপন্ন হওয়ার কৌশল",
+     "page": 195,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "তড়িৎ রাসায়নিক কোষের প্রয়োগ",
+     "page": 196,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "স্বাস্থ্য ও পরিবেশের উপর ব্যাটারির বিরূপ প্রভাব",
+     "page": 197,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৮.৫ নিউক্লিয়ার বিক্রিয়া ও বিদ্যুৎ শক্তি উৎপাদন (Nuclear Reactions and Generation of Electricity)",
+     "page": 197,
+     "block": 4,
+     "level": 1
+    },
+    {
+     "title": "নিউক্লিয়ার বিক্রিয়া",
+     "page": 197,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "নিউক্লিয়ার ফিশন বিক্রিয়া",
+     "page": 198,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "নিউক্লিয়ার ফিউশন বিক্রিয়া",
+     "page": 198,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "নিউক্লিয়ার চেইন বিক্রিয়া",
+     "page": 198,
+     "block": 11,
+     "level": 2
+    },
+    {
+     "title": "বিদ্যুৎ উৎপাদন",
+     "page": 199,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 203,
+     "block": 1,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 9,
@@ -358,8 +1270,195 @@
     206,
     232
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "৯.১ এসিড (Acid)",
+     "page": 208,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৯.১.১ লঘু এসিডের ধর্মসমূহ ও এদের পরীক্ষামূলক প্রমাণ",
+     "page": 209,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৯.১.২ এসিডের রাসায়নিক ধর্মে পানির ভূমিকা",
+     "page": 211,
+     "block": 10,
+     "level": 2
+    },
+    {
+     "title": "৯.১.৩ গাঢ় এসিড",
+     "page": 212,
+     "block": 11,
+     "level": 2
+    },
+    {
+     "title": "৯.২ ক্ষারক এবং ক্ষার (Base and Alkali)",
+     "page": 213,
+     "block": 8,
+     "level": 1
+    },
+    {
+     "title": "৯.২.১ লঘু ক্ষারের ধর্মসমূহ",
+     "page": 214,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "৯.২.২ ধাতব লবণের সাথে লঘু ক্ষারের বিক্রিয়া",
+     "page": 215,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "Al(NO₃)₃ এর সাথে লঘু NaOH এর বিক্রিয়া",
+     "page": 215,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "ফেরাস নাইট্রেট Fe(NO₃)₂ এর সাথে লঘু NaOH এর বিক্রিয়া",
+     "page": 215,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "ফেরিক নাইট্রেট Fe(NO₃)₃ এর সাথে NaOH এর বিক্রিয়া",
+     "page": 216,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "Cu(NO₃)₂ এর সাথে লঘু NaOH এর বিক্রিয়া",
+     "page": 216,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "Zn(NO₃)₂ এর সাথে লঘু NaOH এর বিক্রিয়া",
+     "page": 216,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "অ্যামোনিয়াম লবণের সাথে ক্ষারের বিক্রিয়া",
+     "page": 216,
+     "block": 11,
+     "level": 2
+    },
+    {
+     "title": "৯.২.৩ ক্ষারের রাসায়নিক ধর্মে পানির ভূমিকা",
+     "page": 217,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৯.৩ গাঢ় এসিড ও গাঢ় ক্ষারের ক্ষয়কারী ধর্ম (Corrosive Properties of Concentrated Acids and Alkali)",
+     "page": 218,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৯.৪ pH এর ধারণা (The Conception of pH)",
+     "page": 219,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "৯.৪.১ pH এর পরিমাপ",
+     "page": 220,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "৯.৪.২ pH এর গুরুত্ব",
+     "page": 222,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৯.৫ প্রশমন বিক্রিয়া (Neutralization Reaction)",
+     "page": 222,
+     "block": 8,
+     "level": 1
+    },
+    {
+     "title": "৯.৫.১ দৈনন্দিন জীবনে প্রশমন বিক্রিয়ার গুরুত্ব",
+     "page": 223,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "৯.৫.২ লবণ",
+     "page": 224,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "৯.৬ এসিড বৃষ্টি (Acid Rain)",
+     "page": 224,
+     "block": 4,
+     "level": 1
+    },
+    {
+     "title": "৯.৭ পানি (Water)",
+     "page": 225,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "৯.৭.১ পানির খরতা (Hardness of Water)",
+     "page": 225,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "৯.৭.২ পানিদূষণ ও দূষণ নিয়ন্ত্রণ",
+     "page": 226,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "পানিদূষণ",
+     "page": 226,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "দূষণ নিয়ন্ত্রণ",
+     "page": 227,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "৯.৭.৩ পানির বিশুদ্ধতার পরীক্ষা ও বিশুদ্ধকরণ",
+     "page": 227,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "বিশুদ্ধতার পরীক্ষা",
+     "page": 227,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "পানি বিশুদ্ধকরণ",
+     "page": 228,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 231,
+     "block": 0,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 10,
@@ -369,8 +1468,249 @@
     233,
     260
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "১০.১ খনিজ সম্পদ (Mineral Resources)",
+     "page": 235,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১০.১.১ শিলা (Rocks)",
+     "page": 235,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "আগ্নেয় শিলা (Igneous Rock)",
+     "page": 236,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "পাললিক শিলা (Sedimentary Rock)",
+     "page": 236,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "রূপান্তরিত শিলা (Metamorphic Rock)",
+     "page": 236,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "মাটির নিচে শিলার বিভিন্ন স্তর সৃষ্টির প্রক্রিয়া",
+     "page": 236,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "১০.১.২ খনিজ ও আকরিক",
+     "page": 237,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "আকরিক (Ores)",
+     "page": 237,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "খনিজ সম্পদের অবস্থান",
+     "page": 237,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "১০.২ ধাতু নিষ্কাশন (Metal Extraction)",
+     "page": 237,
+     "block": 8,
+     "level": 1
+    },
+    {
+     "title": "(i) আকরিককে চূর্ণ-বিচূর্ণ করা",
+     "page": 238,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "(ii) আকরিক এর ঘনীকরণ",
+     "page": 238,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "হাইড্রোলাইটিক পদ্ধতি (Hydrolytic Method)",
+     "page": 239,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "ফেনা ভাসমান পদ্ধতি (Froth Floatation Method)",
+     "page": 239,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "চৌম্বকীয় পৃথকীকরণ পদ্ধতি",
+     "page": 239,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "রাসায়নিক পদ্ধতি",
+     "page": 240,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "(iii) ঘনীকৃত আকরিককে অক্সাইডে রূপান্তর",
+     "page": 241,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "আকরিকের ভস্মীকরণ (Calcination of Ores)",
+     "page": 241,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "আকরিকের তাপজারণ",
+     "page": 241,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "(iv) ধাতব অক্সাইডকে মুক্ত ধাতুতে রূপান্তর",
+     "page": 241,
+     "block": 10,
+     "level": 2
+    },
+    {
+     "title": "তড়িৎ বিশ্লেষণের মাধ্যমে বিজারণ (Reduction by Electrolysis)",
+     "page": 242,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "কার্বন বিজারণ পদ্ধতি (Method of Carbon Reduction)",
+     "page": 243,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "স্ববিজারণ (Auto-Reduction)",
+     "page": 244,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "(v) ধাতু বিশুদ্ধিকরণ",
+     "page": 245,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "আয়রণ নিষ্কাশন প্রক্রিয়া",
+     "page": 246,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১০.৩ নির্বাচিত সংকর ধাতু (Selected Alloys)",
+     "page": 248,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "১০.৪ কতিপয় ধাতু এবং সংকর ধাতুর ক্ষয় হওয়ার লক্ষণ, কারণ ও প্রতিকার (Symptoms, Causes and Prevention of Corrosion of Certain Metals and Alloys)",
+     "page": 250,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "ধাতু ক্ষয়রোধের উপায়",
+     "page": 252,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "ইলেকট্রোপ্লেটিং (Electroplating)",
+     "page": 253,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "ধাতু পুনঃপ্রক্রিয়াজাতকরণ (Recycling of Metals)",
+     "page": 253,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "১০.৫ খনিজ অধাতু (Nonmetal Minerals)",
+     "page": 254,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "সালফার",
+     "page": 254,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "সালফারের ব্যবহার",
+     "page": 254,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "সালফারের যৌগ",
+     "page": 255,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "সালফার ডাই-অক্সাইড",
+     "page": 255,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "সালফিউরিক এসিড",
+     "page": 255,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "সালফিউরিক এসিডের ধর্ম",
+     "page": 256,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "জারণ ধর্ম (Oxidation Property)",
+     "page": 256,
+     "block": 11,
+     "level": 2
+    },
+    {
+     "title": "নিরুদন ধর্ম (The Dehydrating Property)",
+     "page": 257,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 258,
+     "block": 0,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 11,
@@ -380,8 +1720,255 @@
     261,
     286
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "১১.১ জীবাশ্ম জ্বালানি (Fossil Fuel)",
+     "page": 263,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১১.১.১ প্রাকৃতিক গ্যাস (Natural Gas)",
+     "page": 263,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "১১.১.২ পেট্রোলিয়ামের উপাদানসমূহ ও তাদের পৃথকীকরণ",
+     "page": 263,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "১১.২ হাইড্রোকার্বন (Hydrocarbons)",
+     "page": 266,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১১.২.১ অ্যালিফেটিক হাইড্রোকার্বন (Aliphatic Hydrocarbons)",
+     "page": 266,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "(i) মুক্ত শিকল হাইড্রোকার্বন (Open Chain Hydrocarbon)",
+     "page": 266,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "(ii) বদ্ধ শিকল হাইড্রোকার্বন (Closed Chain Hydrocarbons)",
+     "page": 267,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "১১.২.২ অ্যারোমেটিক হাইড্রোকার্বন (Aromatic Hydrocarbons)",
+     "page": 267,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "১১.৩ সম্পৃক্ত হাইড্রোকার্বন: অ্যালকেন (Saturated Hydrocarbons: Alkanes)",
+     "page": 269,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "অ্যালকেনের নামকরণ",
+     "page": 269,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "অ্যালকাইল মূলক (Alkyl Group)",
+     "page": 269,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "অ্যালকেনের প্রস্তুতি",
+     "page": 270,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "অ্যালকেনের ধর্ম",
+     "page": 271,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "রাসায়নিক ধর্ম",
+     "page": 271,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "১১.৪ অসম্পৃক্ত হাইড্রোকার্বন: অ্যালকিন ও অ্যালকাইন (Unsaturated Hydrocarbons: Alkenes and Alkynes)",
+     "page": 272,
+     "block": 7,
+     "level": 1
+    },
+    {
+     "title": "১১.৪.১ অ্যালকিন (Alkenes)",
+     "page": 272,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "অ্যালকিনের নামকরণ",
+     "page": 273,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "অ্যালকিনের প্রস্তুতি",
+     "page": 273,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "অ্যালকিনের রাসায়নিক ধর্ম",
+     "page": 273,
+     "block": 9,
+     "level": 2
+    },
+    {
+     "title": "১১.৪.২ অ্যালকাইন (Alkynes)",
+     "page": 275,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "অ্যালকাইনের নামকরণ",
+     "page": 275,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "অ্যালকাইনের প্রস্তুতি",
+     "page": 275,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "অ্যালকাইনের রাসায়নিক ধর্ম",
+     "page": 275,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "১১.৫ অ্যালকোহল, অ্যালডিহাইড ও ফ্যাটি এসিড (Alcohols, Aldehydes and Fatty Acids)",
+     "page": 276,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "১১.৫.১ অ্যালকোহল (Alcohol)",
+     "page": 276,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "অ্যালকোহলের প্রস্তুতি",
+     "page": 276,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "১১.৫.২ অ্যালডিহাইড (Aldehyde)",
+     "page": 276,
+     "block": 9,
+     "level": 2
+    },
+    {
+     "title": "অ্যালডিহাইডের প্রস্তুতি",
+     "page": 277,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "১১.৫.৩ জৈব এসিড বা ফ্যাটি এসিড (Fatty Acid)",
+     "page": 277,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "ফ্যাটি এসিডের প্রস্তুতি",
+     "page": 278,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "ফ্যাটি এসিডের রাসায়নিক ধর্ম",
+     "page": 278,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১১.৫.৪ হাইড্রোকার্বন থেকে অ্যালকোহল, অ্যালডিহাইড ও জৈব এসিড প্রস্তুতি",
+     "page": 278,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "১১.৬ অ্যালকোহল, অ্যালডিহাইড ও জৈব এসিডের ব্যবহার (The Uses of Alcohol, Aldehydes and Organic Acids)",
+     "page": 279,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "১১.৭ পলিমার (Polymer)",
+     "page": 280,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "১১.৭.১ সংযোজন বা যুত পলিমার (Addition Polymer)",
+     "page": 280,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "১১.৭.২ ঘনীভবন পলিমার (Condensation Polymer)",
+     "page": 281,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "প্রাকৃতিক পলিমার",
+     "page": 282,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "কৃত্রিম পলিমার বা প্লাস্টিক",
+     "page": 282,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "১১.৭.৩ প্লাস্টিক ব্যবহারের সুবিধা ও অসুবিধা",
+     "page": 283,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "১১.৭.৪ জৈব ও অজৈব যৌগের পার্থক্য",
+     "page": 283,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 285,
+     "block": 0,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 12,
@@ -391,8 +1978,225 @@
     287,
     304
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "১২.১ গৃহস্থালির রসায়ন (Domestic Chemistry)",
+     "page": 289,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "খাদ্যলবণ",
+     "page": 289,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "বেকিং পাউডার",
+     "page": 290,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "বেকিং সোডা প্রস্তুতি",
+     "page": 290,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "সিরকা বা ভিনেগার",
+     "page": 291,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "ভিনেগারের প্রস্তুতি",
+     "page": 291,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "খাদ্য সংরক্ষণে ভিনেগারের ভূমিকা",
+     "page": 291,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "কোমল পানীয় (Soft drinks or Carbonated soda)",
+     "page": 291,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "১২.২ পরিষ্কার-পরিচ্ছন্নতায় রসায়ন (Chemistry for Cleanliness)",
+     "page": 292,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "কাপড় কাচা সোডা",
+     "page": 292,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "কাপড় কাচা সোডা প্রস্তুতি",
+     "page": 292,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "কাপড় কাচা সোডার ব্যবহার",
+     "page": 292,
+     "block": 9,
+     "level": 2
+    },
+    {
+     "title": "টয়লেট ক্লিনার",
+     "page": 292,
+     "block": 11,
+     "level": 2
+    },
+    {
+     "title": "টয়লেট ক্লিনার দ্বারা টয়লেট পরিষ্কারের কৌশল",
+     "page": 293,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "সাবান",
+     "page": 293,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "ডিটারজেন্ট",
+     "page": 294,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "সাবান ও ডিটারজেন্ট দ্বারা ময়লা পরিষ্কার করার কৌশল",
+     "page": 295,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "অতিরিক্ত সাবান ও ডিটারজেন্ট ব্যবহারের কুফল",
+     "page": 296,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "প্রসাধনী ব্যবহারে",
+     "page": 296,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "নিরাপত্তামূলক সতর্কতা",
+     "page": 297,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "কার্যপদ্ধতি",
+     "page": 297,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "ব্লিচিং পাউডার",
+     "page": 298,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "ব্লিচিং পাউডার দ্বারা কাপড়ের রঙিন দাগ উঠানোর কৌশল",
+     "page": 298,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "ব্লিচিং পাউডার দ্বারা জীবাণু ধ্বংস করার কৌশল",
+     "page": 299,
+     "block": 6,
+     "level": 2
+    },
+    {
+     "title": "গ্লাস ক্লিনার",
+     "page": 299,
+     "block": 12,
+     "level": 2
+    },
+    {
+     "title": "গ্লাস ক্লিনার দ্বারা কাচ পরিষ্কার করার কৌশল",
+     "page": 299,
+     "block": 14,
+     "level": 2
+    },
+    {
+     "title": "অ্যামোনিয়া গ্যাসের পরীক্ষাগার প্রস্তুতি",
+     "page": 300,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "শিল্পকারখানায় অ্যামোনিয়া গ্যাস প্রস্তুতি",
+     "page": 300,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "১২.৩ কৃষি ও শিল্পক্ষেত্রে রসায়ন (Chemistry in Agriculture and Industries)",
+     "page": 301,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "ইউরিয়া (Urea)",
+     "page": 301,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "অ্যামোনিয়াম সালফেট (Ammonium Sulphate)",
+     "page": 301,
+     "block": 8,
+     "level": 2
+    },
+    {
+     "title": "কৃষিদ্রব্য প্রক্রিয়াকরণে রাসায়নিক দ্রব্য",
+     "page": 302,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "কৃষিদ্রব্য সংরক্ষণে রাসায়নিক দ্রব্য",
+     "page": 302,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "কয়েকটি অনুমোদিত ফুড প্রিজারভেটিভ",
+     "page": 302,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "শিল্প বর্জ্য ও পরিবেশ দূষণ",
+     "page": 303,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 303,
+     "block": 3,
+     "level": 1
+    }
+   ]
   }
  ]
 }

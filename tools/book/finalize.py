@@ -97,6 +97,10 @@ def main():
             page = json.load(open(src, encoding="utf-8-sig"))
             if page.get("page") != n:
                 fail(f"{where}: says page {page.get('page')}")
+            if page.pop("draft", False):
+                if ready and not a.partial:
+                    fail(f"{where}: still a draft (chapter {ch['n']} is marked ready)")
+                continue
             if page.get("chapter") != ch["n"]:
                 fail(f"{where}: says chapter {page.get('chapter')}, expected {ch['n']}")
             img_path = os.path.join(a.work, "img", f"p{n:03d}.png")
