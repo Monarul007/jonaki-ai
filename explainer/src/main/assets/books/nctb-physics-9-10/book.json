@@ -802,8 +802,117 @@
     210,
     240
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "৮.১ আলোর প্রকৃতি (Nature of Light)",
+     "page": 212,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৮.২ প্রতিফলন (Reflection)",
+     "page": 214,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "৮.২.১ প্রতিফলনের সূত্র",
+     "page": 215,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৮.২.২ মসৃণ এবং অমসৃণ পৃষ্ঠে প্রতিফলন",
+     "page": 218,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৮.৩ আয়না বা দর্পণ (Mirror)",
+     "page": 218,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "৮.৩.১ প্রতিবিম্ব",
+     "page": 219,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৮.৪ গোলীয় আয়না (Spherical Mirror)",
+     "page": 223,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৮.৫ উত্তল আয়না (Convex Mirror)",
+     "page": 224,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৮.৫.১ গোলীয় উত্তল আয়নায় প্রতিবিম্ব (Image in a Convex Spherical Mirror)",
+     "page": 225,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৮.৬ অবতল গোলীয় আয়না (Concave Mirror)",
+     "page": 227,
+     "block": 4,
+     "level": 1
+    },
+    {
+     "title": "৮.৬.১ অবতল আয়নায় প্রতিবিম্ব (Image in a Concave Mirror)",
+     "page": 229,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৮.৭ বিবর্ধন (Magnification)",
+     "page": 234,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৮.৮ আয়নার ব্যবহার (Use of Mirrors)",
+     "page": 234,
+     "block": 4,
+     "level": 1
+    },
+    {
+     "title": "৮.৮.১ সাধারণ আয়না",
+     "page": 234,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "৮.৮.২ উত্তল আয়না",
+     "page": 235,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৮.৮.৩ অবতল আয়না",
+     "page": 235,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৮.৮.৪ পাহাড়ি রাস্তার অদৃশ্য বাঁক",
+     "page": 236,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 237,
+     "block": 0,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 9,
