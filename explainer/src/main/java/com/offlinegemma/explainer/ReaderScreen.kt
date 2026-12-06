@@ -62,7 +62,10 @@ import com.offlinegemma.explainer.book.ChapterText
 import com.offlinegemma.explainer.book.Inline
 import com.offlinegemma.explainer.book.Shelf
 import com.offlinegemma.explainer.book.BlockText
+import com.offlinegemma.explainer.book.TopicText
 import com.offlinegemma.explainer.lesson.LessonRequest
+import com.offlinegemma.explainer.lesson.TopicPart
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -137,9 +140,12 @@ private fun ReaderBody(state: LibraryState, l: Loaded, at: Place.Reader, modifie
   val pos = chapters.indexOfFirst { it.n == l.text.chapter.n }
   val prev = chapters.subList(0, pos).lastOrNull { it.ready }
   val next = chapters.drop(pos + 1).firstOrNull { it.ready }
-  // The passage the student tapped, to explain. Only text blocks can be picked: a heading or a
-  // picture alone says too little to build a lesson on.
-  var picked by remember(l) { mutableStateOf<Row_.Item?>(null) }
+  // The student taps any passage or heading; the lesson then covers the whole topic it belongs to
+  // (a section such as "৪.৩", with its sub-sections), because that is the unit a student studies.
+  val flat = remember(l) { TopicText.flat(l.text) }
+  var picked by remember(l) { mutableStateOf<TopicText.Topic?>(null) }
+  val items = remember(rows) { rows.filterIsInstance<Row_.Item>() }
+  val rowAt = remember(items) { items.withIndex().associate { (k, r) -> r to k } }
   Box(modifier.fillMaxSize()) {
   LazyColumn(
     Modifier.fillMaxSize(),
@@ -149,7 +155,7 @@ private fun ReaderBody(state: LibraryState, l: Loaded, at: Place.Reader, modifie
   ) {
     item(key = "tip") {
       Text(
-        "কোনো অংশ বুঝতে কষ্ট হলে সেটিতে ট্যাপ করো — জোনাকি ছবি আর উদাহরণ দিয়ে বুঝিয়ে দেবে।",
+        "কোনো বিষয় বুঝতে কষ্ট হলে তার যেকোনো জায়গায় ট্যাপ করো — জোনাকি পুরো বিষয়টি ছবি আর উদাহরণ দিয়ে বুঝিয়ে দেবে।",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp)).padding(10.dp),
@@ -158,16 +164,17 @@ private fun ReaderBody(state: LibraryState, l: Loaded, at: Place.Reader, modifie
     itemsIndexed(rows, key = { _, r -> if (r is Row_.Item) "${r.page}.${r.index}" else "page${(r as Row_.PageMark).page}" }) { _, r ->
       when (r) {
         is Row_.PageMark -> PageMark(r.page)
-        is Row_.Item -> if (explainable(r.block)) {
-          val on = picked == r
+        is Row_.Item -> {
+          val k = rowAt.getValue(r)
+          val t = picked
+          val on = t != null && k >= t.from && k < t.to
           Box(
             Modifier.fillMaxWidth()
-              .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else Color.Transparent, RoundedCornerShape(10.dp))
-              .border(if (on) 1.5.dp else 0.dp, if (on) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(10.dp))
-              .clickable { picked = if (on) null else r }
+              .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent, RoundedCornerShape(10.dp))
+              .clickable { picked = if (on) null else TopicText.around(flat, k, l.text.chapter.title) }
               .padding(if (on) 6.dp else 0.dp),
           ) { BlockView(state, l.book.info.id, r.block) }
-        } else BlockView(state, l.book.info.id, r.block)
+        }
       }
     }
     item {
@@ -190,18 +197,27 @@ private fun ReaderBody(state: LibraryState, l: Loaded, at: Place.Reader, modifie
       modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(14.dp),
     ) {
       Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-          "এই অংশটি বুঝতে চাও?",
-          color = MaterialTheme.colorScheme.inverseOnSurface,
-          style = MaterialTheme.typography.bodyMedium,
-          modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+          Text(
+            "পুরো বিষয়টি বুঝতে চাও?",
+            color = MaterialTheme.colorScheme.inverseOnSurface,
+            style = MaterialTheme.typography.bodyMedium,
+          )
+          Text(
+            sel.title,
+            color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.75f),
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
         TextButton(onClick = { picked = null }) { Text("না", color = MaterialTheme.colorScheme.inverseOnSurface) }
         Button(onClick = {
           picked = null
           // Back from the lesson returns to this very passage.
-          state.place = at.copy(page = sel.page, block = sel.index)
-          state.explain(explainRequest(l, rows, sel))
+          val first = items[sel.from]
+          state.place = at.copy(page = first.page, block = first.index)
+          state.explain(explainRequest(l, sel))
         }) {
           Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
           Spacer(Modifier.width(6.dp))
@@ -213,36 +229,18 @@ private fun ReaderBody(state: LibraryState, l: Loaded, at: Place.Reader, modifie
   }
 }
 
-private fun explainable(b: Block) = b is Block.Para || b is Block.ListBlock || b is Block.Box || b is Block.Table || b is Block.Equation
-
-/** The tapped passage, the heading it sits under, and a picture from the same page. */
-private fun explainRequest(l: Loaded, rows: List<Row_>, sel: Row_.Item): LessonRequest {
-  val items = rows.filterIsInstance<Row_.Item>()
-  val at = items.indexOf(sel)
-  val heading = items.subList(0, at).lastOrNull { it.block is Block.Heading }?.let { BlockText.of(it.block) } ?: l.text.chapter.title
-  // A short tapped line (an equation, a one-line list) is explained with the paragraph around it.
-  val own = BlockText.of(sel.block)
-  val around = if (own.length < 160) {
-    listOfNotNull(
-      items.getOrNull(at - 1)?.takeIf { explainable(it.block) }?.let { BlockText.of(it.block) },
-      own,
-      items.getOrNull(at + 1)?.takeIf { explainable(it.block) }?.let { BlockText.of(it.block) },
-    ).joinToString("\n")
-  } else own
-  val fig = items.filter { it.page == sel.page }.flatMap { figuresIn(it.block) }.firstOrNull()
+/** The whole topic, piece by piece, each piece with a picture from it. */
+private fun explainRequest(l: Loaded, t: TopicText.Topic): LessonRequest {
+  val id = l.book.info.id
+  val pages = if (t.firstPage == t.lastPage) Shelf.bn(t.firstPage) else "${Shelf.bn(t.firstPage)}–${Shelf.bn(t.lastPage)}"
   return LessonRequest(
-    topic = heading,
-    source = around,
-    where = "${l.book.info.title} · অধ্যায় ${Shelf.bn(l.text.chapter.n)} · পৃষ্ঠা ${Shelf.bn(sel.page)}",
-    picture = fig?.let { "${l.book.info.id}/${it.src}" },
-    pictureCaption = fig?.caption?.let(Inline::plain).orEmpty(),
+    topic = t.title,
+    source = "",
+    where = "${l.book.info.title} · অধ্যায় ${Shelf.bn(l.text.chapter.n)} · পৃষ্ঠা $pages",
+    parts = t.pieces.map { p ->
+      TopicPart(p.title, p.text, p.figure?.let { "$id/${it.src}" }, p.figure?.caption?.let(Inline::plain).orEmpty())
+    },
   )
-}
-
-private fun figuresIn(b: Block): List<Block.Figure> = when (b) {
-  is Block.Figure -> listOf(b)
-  is Block.Box -> b.blocks.flatMap(::figuresIn)
-  else -> emptyList()
 }
 
 @Composable

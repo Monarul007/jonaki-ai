@@ -50,10 +50,18 @@ data class LessonRequest(
   /** A picture from the same book page, "bookId/fig/p046_1.webp", shown in the first scene. */
   val picture: String? = null,
   val pictureCaption: String = "",
+  /**
+   * A whole topic, cut into pieces: when set, the lesson has one scene per piece (in order) and ends
+   * with a self-check, instead of a plan the model makes for one passage.
+   */
+  val parts: List<TopicPart> = emptyList(),
 ) {
   /** Bengali when the topic or passage is written in Bengali letters. */
-  val bengali: Boolean get() = (topic + source).any { it in 'ঀ'..'৿' }
+  val bengali: Boolean get() = (topic + source + parts.firstOrNull()?.text.orEmpty()).any { it in 'ঀ'..'৿' }
 }
+
+/** One piece of a topic: its sub-heading, its book text, and a picture from it ("bookId/fig/…"). */
+data class TopicPart(val title: String, val text: String, val picture: String? = null, val pictureCaption: String = "")
 
 /** The lesson's outline, from the planning call. */
 data class Plan(val title: String, val scenes: List<PlannedScene>)

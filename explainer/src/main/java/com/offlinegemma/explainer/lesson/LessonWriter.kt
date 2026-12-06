@@ -21,7 +21,7 @@ interface LessonModel {
 /** Finished lessons, kept on the phone so opening the same passage again is instant. */
 class LessonStore(private val dir: File) {
   fun key(r: LessonRequest): String {
-    val md = MessageDigest.getInstance("SHA-1").digest("v2|${r.topic}|${r.source}".toByteArray())
+    val md = MessageDigest.getInstance("SHA-1").digest(("v2|${r.topic}|${r.source}" + r.parts.joinToString("") { "|" + it.title + "\n" + it.text }).toByteArray())
     return md.joinToString("") { "%02x".format(it) }
   }
 
@@ -58,7 +58,9 @@ class LessonWriter(private val model: LessonModel, private val store: LessonStor
     val bn = req.bengali
     try {
       onProgress(Progress(Lesson(req.topic, emptyList()), if (bn) "পাঠের পরিকল্পনা করছে…" else "Planning the lesson…", 0))
-      val plan = LessonText.plan(model.write(LessonPrompts.plan(req), LessonPrompts.ROLE, PLAN_TOKENS))
+      // A whole topic needs no planning call: its pieces are the scenes, in the book's order.
+      val plan = if (req.parts.isNotEmpty()) LessonPrompts.topicPlan(req)
+      else LessonText.plan(model.write(LessonPrompts.plan(req), LessonPrompts.ROLE, PLAN_TOKENS))
         ?.let { LessonPrompts.atLeast(it, req) }
         ?: LessonPrompts.fallbackPlan(req)
       val title = plan.title.ifBlank { req.topic }
@@ -119,6 +121,39 @@ object LessonPrompts {
     }
   }
 
+  /** What scene [i] of a topic lesson is given: its own piece, or for the closing check a bit of every piece. */
+  private fun topicContext(r: LessonRequest, i: Int) = buildString {
+    append("The student is studying the textbook topic: ").append(r.topic).append('\n')
+    val part = r.parts.getOrNull(i)
+    if (part != null) {
+      append("This scene explains part ").append(i + 1).append(" of ").append(r.parts.size).append(": ").append(part.title).append('\n')
+      append("Textbook text of this part:\n\"\"\"\n").append(part.text.take(SOURCE_CHARS)).append("\n\"\"\"\n")
+    } else {
+      val each = SOURCE_CHARS / r.parts.size.coerceAtLeast(1)
+      append("Textbook text of the whole topic (shortened):\n\"\"\"\n")
+      r.parts.forEach { append(it.title).append(": ").append(it.text.take(each)).append('\n') }
+      append("\"\"\"\n")
+    }
+  }
+
+  /**
+   * The plan of a topic lesson, made by the app: one scene per piece, then a self-check. Each scene's
+   * picture type follows the piece's shape: a table stays a TABLE, worked numbers become STEPs.
+   */
+  fun topicPlan(r: LessonRequest): Plan {
+    val scenes = r.parts.mapIndexed { i, p -> PlannedScene(p.title, "", lookOf(p.text, i)) }
+    val check = if (r.bengali) PlannedScene("নিজে যাচাই করো", "পুরো বিষয়টি থেকে একটি ছোট প্রশ্ন")
+    else PlannedScene("Check yourself", "one short question on the whole topic")
+    return Plan(r.topic, scenes + check)
+  }
+
+  internal fun lookOf(text: String, i: Int): String = when {
+    text.lines().count { " | " in it } >= 2 -> "TABLE"
+    '=' in text && text.any { it.isDigit() } -> "STEP"
+    i % 2 == 1 -> "FLOW"
+    else -> "POINT"
+  }
+
   fun plan(r: LessonRequest) = buildString {
     append(context(r)).append('\n')
     append("Plan a short visual lesson that makes this easy to understand, in 3 to 5 scenes. ")
@@ -158,7 +193,7 @@ object LessonPrompts {
   fun scene(r: LessonRequest, plan: Plan, i: Int) = buildString {
     val s = plan.scenes[i]
     val kinds = kinds(plan, i)
-    append(context(r)).append('\n')
+    append(if (r.parts.isNotEmpty()) topicContext(r, i) else context(r)).append('\n')
     append("Lesson: ").append(plan.title).append('\n')
     append("Scenes:\n")
     plan.scenes.forEachIndexed { k, p -> append(k + 1).append(". ").append(p.title).append('\n') }

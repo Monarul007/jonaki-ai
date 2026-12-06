@@ -113,7 +113,10 @@ internal fun LessonScreen(state: LibraryState) {
     ) {
       item(key = "head") { LessonHead(lesson?.title ?: run.request.topic, run.request.where, bn) }
       itemsIndexed(scenes, key = { i, _ -> "scene$i" }) { i, s ->
-        SceneCard(state, i, s, picture = if (i == 0) run.request.picture else null, caption = run.request.pictureCaption, bn = bn)
+        // A topic lesson shows each piece's own picture on its scene; a passage lesson, one on the first.
+        val part = run.request.parts.firstOrNull { it.title == s.title }
+        if (run.request.parts.isNotEmpty()) SceneCard(state, i, s, picture = part?.picture, caption = part?.pictureCaption.orEmpty(), bn = bn)
+        else SceneCard(state, i, s, picture = if (i == 0) run.request.picture else null, caption = run.request.pictureCaption, bn = bn)
       }
       if (run.error != null) item(key = "error") { ErrorCard(run.error!!, bn) { state.retry(fresh = true) } }
       else if (!run.done) item(key = "busy") { BusyCard(run.status, scenes.size, run.planned, bn) }
