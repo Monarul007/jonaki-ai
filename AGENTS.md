@@ -63,6 +63,10 @@ The history was rewritten once to remove 46 such lines; do not reintroduce them.
 
 ---
 
+## Library books
+
+To add a textbook to the Library (the `:explainer` module), follow `tools/book/HOW-TO-ADD-A-BOOK.md`.
+
 ## Architecture at a glance
 
 | Area | File(s) |
