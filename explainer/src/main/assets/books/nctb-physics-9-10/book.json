@@ -712,8 +712,87 @@
     186,
     209
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "৭.১ সরল স্পন্দন গতি (Simple Harmonic Motion)",
+     "page": 188,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৭.২ তরঙ্গ (Waves)",
+     "page": 190,
+     "block": 4,
+     "level": 1
+    },
+    {
+     "title": "৭.২.১ তরঙ্গের বৈশিষ্ট্য",
+     "page": 191,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৭.২.২ তরঙ্গের প্রকারভেদ",
+     "page": 193,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৭.২.৩ তরঙ্গ-সংশ্লিষ্ট রাশি",
+     "page": 195,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "৭.৩ শব্দ তরঙ্গ (Sound Wave)",
+     "page": 198,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "শব্দ তরঙ্গের বৈশিষ্ট্য",
+     "page": 200,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৭.৩.১ প্রতিধ্বনি",
+     "page": 201,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৭.৩.২ শব্দের বেগের পার্থক্য",
+     "page": 202,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৭.৩.৩ শব্দের ব্যবহার (Uses of Sound)",
+     "page": 203,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৭.৩.৪ সুরযুক্ত শব্দ",
+     "page": 204,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "৭.৩.৫ শব্দের দূষণ",
+     "page": 205,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 206,
+     "block": 0,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 8,
