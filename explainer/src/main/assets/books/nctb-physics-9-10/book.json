@@ -922,8 +922,117 @@
     241,
     269
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "৯.১ আলোর প্রতিসরণ (Refraction of Light)",
+     "page": 243,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৯.১.১ প্রতিসরণের সূত্র",
+     "page": 244,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৯.১.২ আপেক্ষিক প্রতিসরণাঙ্ক",
+     "page": 247,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৯.২ পূর্ণ অভ্যন্তরীণ প্রতিফলন (Total Internal Reflection)",
+     "page": 248,
+     "block": 7,
+     "level": 1
+    },
+    {
+     "title": "৯.২.১ রংধনু",
+     "page": 251,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৯.২.২ মরীচিকা",
+     "page": 251,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "৯.৩ প্রতিসরণের ব্যবহার",
+     "page": 252,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "৯.৩.১ অপটিক্যাল ফাইবার",
+     "page": 253,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৯.৩.২ প্রিজম",
+     "page": 254,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৯.৩.৩ পেরিস্কোপ ও বাইনোকুলার",
+     "page": 254,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "৯.৩.৪ লেন্স (Lens)",
+     "page": 255,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৯.৪ লেন্সের প্রকারভেদ (Types of Lenses)",
+     "page": 255,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "৯.৪.১ অবতল লেন্স (Concave lens)",
+     "page": 257,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "৯.৪.২ উত্তল লেন্স (Convex Lens)",
+     "page": 259,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "ফোকাস দূরত্ব থেকে কম দূরত্ব",
+     "page": 261,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "ফোকাস দূরত্বের বাইরে",
+     "page": 262,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৯.৪.৩ লেন্সের ক্ষমতা (Power of a Lens)",
+     "page": 264,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 267,
+     "block": 0,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 10,
