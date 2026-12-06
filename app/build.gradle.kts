@@ -21,8 +21,8 @@ android {
         minSdk = 31
         targetSdk = 36
         manifestPlaceholders["appLabel"] = "Jonaki AI"
-        versionCode = 35
-        versionName = "1.0.33"
+        versionCode = 36
+        versionName = "1.0.34"
     }
 
     signingConfigs {
