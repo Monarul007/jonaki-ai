@@ -622,8 +622,87 @@
     159,
     185
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "৬.১ তাপ ও তাপমাত্রা (Heat and Temperature)",
+     "page": 161,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৬.১.১ অভ্যন্তরীণ শক্তি ও তাপের প্রবাহ (Internal Energy and Flow of Heat)",
+     "page": 162,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৬.২ পদার্থের তাপমাত্রিক ধর্ম (Thermometric Properties of Matter)",
+     "page": 163,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "৬.২.১ ভিন্ন স্কেলের মাঝে সম্পর্ক",
+     "page": 165,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "৬.৩ পদার্থের তাপীয় প্রসারণ (Thermal Expansion of Matter)",
+     "page": 166,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "৬.৩.১ কঠিন পদার্থের প্রসারণ",
+     "page": 166,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৬.৩.২ তরল পদার্থের প্রসারণ",
+     "page": 171,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "৬.৩.৩ গ্যাসের প্রসারণ",
+     "page": 173,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "৬.৪ পদার্থের অবস্থার পরিবর্তনে তাপের প্রভাব (Effect of Heat in Change of State)",
+     "page": 175,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "৬.৫ আপেক্ষিক তাপ (Specific Heat)",
+     "page": 178,
+     "block": 5,
+     "level": 1
+    },
+    {
+     "title": "৬.৬ ক্যালোরিমিতির মূলনীতি (Fundamental Principles of Calorimetry)",
+     "page": 179,
+     "block": 6,
+     "level": 1
+    },
+    {
+     "title": "৬.৭ গলনাঙ্ক এবং স্ফুটনাঙ্কের ওপর চাপের প্রভাব (Effect of Pressure on Melting Point and Boiling Point)",
+     "page": 181,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 182,
+     "block": 3,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 7,
