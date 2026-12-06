@@ -1360,8 +1360,99 @@
     346,
     360
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "১৩.১ তেজস্ক্রিয়তা (Radioactivity)",
+     "page": 348,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১৩.১.১ আলফা রশ্মি (Alpha Ray)",
+     "page": 349,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১৩.১.২ বিটা রশ্মি (Beta Ray)",
+     "page": 350,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১৩.১.৩ গামা রশ্মি (Gamma Ray)",
+     "page": 352,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "১৩.১.৪ অর্ধায়ু (Half Life)",
+     "page": 352,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "১৩.১.৫ তেজস্ক্রিয়তার ব্যবহার (Uses of Radioactivity)",
+     "page": 353,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "১৩.১.৬ তেজস্ক্রিয়তা সম্পর্কে সচেতনতা (Awarness of Radioactivity)",
+     "page": 353,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "১৩.২ ইলেকট্রনিকসের ক্রমবিকাশ (Development of Electronics)",
+     "page": 354,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "১৩.২.১ ভ্যাকুয়াম টিউব (Vacuum Tube)",
+     "page": 354,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "১৩.২.২ ট্রানজিস্টর (Transistor)",
+     "page": 355,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "১৩.২.৩ সমন্বিত বর্তনী বা ইন্টিগ্রেটেড সার্কিট (Integrated Circuit)",
+     "page": 355,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১৩.২.৪ ভবিষ্যতের ইলেকট্রনিকস (Future Electronics)",
+     "page": 356,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "১৩.৩ অ্যানালগ ও ডিজিটাল ইলেকট্রনিকস (Analog & Digital Electronics)",
+     "page": 356,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "১৩.৪ সেমিকন্ডাক্টর (Semiconductor)",
+     "page": 357,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 359,
+     "block": 0,
+     "level": 1
+    }
+   ]
   }
  ]
 }
