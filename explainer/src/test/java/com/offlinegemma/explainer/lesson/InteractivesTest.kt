@@ -161,6 +161,64 @@ class InteractivesTest {
     assertTrue("ORDER: first -> second" in LessonPrompts.scene(r, chosen, 0))
   }
 
+  // ---------------- what the phone's model really wrote (2026-12-06) ----------------
+
+  @Test fun everyLessonGetsSomethingToDo() {
+    // The model's plan: list, flow, flow, pick, quiz
+    val plan = Plan("t", listOf(
+      PlannedScene("a", "", "POINT"), PlannedScene("b", "", "FLOW"), PlannedScene("c", "", "FLOW"),
+      PlannedScene("d", "", "PICK"), PlannedScene("e", ""),
+    ))
+    assertEquals(listOf("POINT", "ORDER", "ORDER", "PICK", ""), LessonPrompts.lively(plan).scenes.map { it.look })
+    // Nothing to do at all: the second scene becomes a MATCH; the closing check is left alone
+    val dull = Plan("t", listOf(PlannedScene("a", "", "POINT"), PlannedScene("b", "", "TABLE"), PlannedScene("c", "", "STEP"), PlannedScene("q", "")))
+    assertEquals(listOf("POINT", "MATCH", "STEP", ""), LessonPrompts.lively(dull).scenes.map { it.look })
+    assertEquals(setOf("SAY", "MATCH", "REMEMBER"), LessonPrompts.kinds(LessonPrompts.lively(dull), 1))
+    // A model choice the student already does something with is kept
+    val good = Plan("t", listOf(PlannedScene("a", "", "TRY"), PlannedScene("b", "", "TABLE"), PlannedScene("q", "")))
+    assertEquals(listOf("TRY", "TABLE", ""), LessonPrompts.lively(good).scenes.map { it.look })
+  }
+
+  @Test fun picksThatSayNothingBecomeAList() {
+    val raw = "PICK: খাবার | label=1\nPICK: আলো | label=2\nPICK: গতিশক্তি | label=3"
+    assertEquals(Part.Points(listOf("খাবার", "আলো", "গতিশক্তি")), LessonText.scene("t", raw).parts.single())
+    // an ORDER the model wrote as one sentence is read as that sentence
+    val s = LessonText.scene("t", "ORDER: বলের কাজ করার ফলে জিনিসটি গতিশীল হয়।")
+    assertEquals(Part.Say("বলের কাজ করার ফলে জিনিসটি গতিশীল হয়।"), s.parts.single())
+  }
+
+  @Test fun itemsWrittenOnePerLineBecomeOnePart() {
+    val order = LessonText.scene("t", "SAY: In order.\nORDER: Water enters the roots\nORDER: It rises up the stem\nORDER: It reaches the leaves\nREMEMBER: x")
+    assertEquals(listOf("Water enters the roots", "It rises up the stem", "It reaches the leaves"), (order.parts[1] as Part.Order).items)
+    val match = LessonText.scene("t", "MATCH: a = 1\nMATCH: b = 2\nMATCH: c = 3")
+    assertEquals(3, (match.parts.single() as Part.Match).pairs.size)
+    // what the phone's model wrote for Ohm's law: single ORDER sentences between SAY lines stay sentences
+    val ohm = LessonText.scene("t", "SAY: a\nORDER: দুটি বিন্দুতে বিভব পার্থক্য থাকলে তার দিয়ে বিদ্যুৎ প্রবাহিত হয়।\nSAY: b")
+    assertEquals(listOf(Part.Say::class, Part.Say::class, Part.Say::class), ohm.parts.map { it::class })
+  }
+
+  @Test fun ohmsLawLinesFromThePhone() {
+    // the answer's unit written as a value of its own
+    val ohm = Interactives.tryOf("I = V/R | V = 1 (1 to 10) V | I = 1 (1 to 10) A | R = 1 (1 to 10) Ω | I = 1 (1 to 10) A")!!
+    assertEquals(listOf("V", "R"), ohm.values.map { it.name })
+    assertEquals("A", ohm.unit)
+    // the answer's name in brackets, a doubled unit
+    val series = Interactives.tryOf("তুল্য রোধ শ্রেণি (R_eq) = R1 + R2 | R1 = 5 (1 to 10) Ω | R2 = 10 (1 to 10) Ω | R_eq = 15 (1 to 10) Ω Ω")!!
+    assertEquals("R_eq", series.result); assertEquals("তুল্য রোধ শ্রেণি", series.label); assertEquals("Ω", series.unit)
+    assertEquals(15.0, series.formula.eval(series.values.associate { it.name to it.start }), 1e-9)
+    // broken lines: a real formula stays as text, anything else is left out
+    assertEquals(Part.Say("R = ρ (L/A)"), LessonText.scene("t", "TRY: R = ρ (L/A) | ρ = R (A/L) | Ω m").parts.single())
+    assertTrue(LessonText.scene("t", "TRY: V = 1 (1 to 10) V | I = 1 (1 to 10) A").parts.isEmpty())
+    assertTrue(LessonText.scene("t", "TRY: তুল্য রোধ (R_eq) = (1/R1 + 1/R2) / (1/R1 + 1/R2) - এই ক্ষেত্রে, আমরা ব্যবহার করি।").parts.isEmpty())
+  }
+
+  @Test fun aPartWithALetterFormulaIsTriedWithSliders() {
+    assertEquals("TRY", LessonPrompts.lookOf("ও'মের সূত্রটি হলো I = V/R। রোধ বাড়লে প্রবাহ কমে।", 0))
+    assertEquals("TRY", LessonPrompts.lookOf("তুল্য রোধ R = R1 + R2 + R3", 2))
+    assertEquals("STEP", LessonPrompts.lookOf("দণ্ডের দৈর্ঘ্য = 4 cm + 0.7 mm = 4.07 cm", 0))
+    assertEquals("POINT", LessonPrompts.lookOf("কোনো সূত্র নেই, শুধু কথা।", 0))
+  }
+
   // ---------------- the particle box ----------------
 
   @Test fun particlesStayInTheBoxInEveryArrangement() {

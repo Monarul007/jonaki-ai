@@ -304,7 +304,7 @@ private fun PartView(p: Part, bn: Boolean) {
   when (p) {
     is Part.Say -> Text(styled(p.text), style = MaterialTheme.typography.bodyLarge.copy(lineHeight = BODY))
     is Part.Points -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      p.items.forEachIndexed { i, t -> NumberedRow(i + 1, t, MaterialTheme.colorScheme.primary) }
+      p.items.forEachIndexed { i, t -> NumberedRow(i + 1, t, MaterialTheme.colorScheme.primary, bn) }
     }
     is Part.Steps -> StepsView(p.items, bn)
     is Part.Table -> LessonTable(p.rows)
@@ -324,13 +324,13 @@ private fun PartView(p: Part, bn: Boolean) {
 }
 
 @Composable
-private fun NumberedRow(n: Int, text: String, accent: Color) {
+private fun NumberedRow(n: Int, text: String, accent: Color, bn: Boolean) {
   Row(
     Modifier.fillMaxWidth().background(accent.copy(alpha = 0.06f), RoundedCornerShape(12.dp)).padding(10.dp),
     verticalAlignment = Alignment.Top,
   ) {
     Box(Modifier.size(26.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
-      Text(Shelf.bn(n), color = Color.White, style = MaterialTheme.typography.labelMedium)
+      Text(if (bn) Shelf.bn(n) else n.toString(), color = Color.White, style = MaterialTheme.typography.labelMedium)
     }
     Spacer(Modifier.width(10.dp))
     Text(styled(text), style = MaterialTheme.typography.bodyLarge.copy(lineHeight = BODY), modifier = Modifier.weight(1f))
@@ -347,7 +347,7 @@ private fun StepsView(items: List<String>, bn: Boolean) {
       Row(Modifier.height(IntrinsicSize.Min)) {
         Column(Modifier.width(28.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
           Box(Modifier.size(22.dp).border(2.dp, accent, CircleShape), contentAlignment = Alignment.Center) {
-            Text(Shelf.bn(i + 1), style = MaterialTheme.typography.labelSmall, color = accent)
+            Text(if (bn) Shelf.bn(i + 1) else (i + 1).toString(), style = MaterialTheme.typography.labelSmall, color = accent)
           }
           if (i < items.lastIndex) Box(Modifier.width(2.dp).weight(1f).background(accent.copy(alpha = 0.4f)))
         }

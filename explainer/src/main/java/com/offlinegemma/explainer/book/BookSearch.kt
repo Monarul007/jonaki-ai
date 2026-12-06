@@ -1,5 +1,7 @@
 package com.offlinegemma.explainer.book
 
+import kotlin.math.ln
+
 /**
  * Finds the book passage a free question is about, so a lesson asked from "explain anything" still
  * stands on the textbook's own words. Plain word matching: no subject lists, no fixed phrases.
@@ -37,22 +39,42 @@ object BookSearch {
     return out
   }
 
-  /** The passages that best match [query], best first. */
+  /**
+   * The passages that best match [query], best first. A passage must cover most of what the question is
+   * about, weighing rare words more than common ones: "how does photosynthesis work" must not land on a
+   * passage about "work" because "photosynthesis" is in no book. Then nothing matches, and the lesson is
+   * written without a book passage.
+   */
   fun search(passages: List<Passage>, query: String, limit: Int = 3): List<Hit> {
     val q = words(query).distinct()
     if (q.isEmpty()) return emptyList()
-    return passages.map { p ->
-      val head = words(p.heading)
-      val body = words(p.text)
+    val split = passages.map { words(it.heading) to words(it.text) }
+    // How many passages each question word appears in; a word in none is the most telling of all.
+    val n = passages.size.toDouble()
+    val weight = q.associateWith { w ->
+      val df = split.count { (h, b) -> h.any { matches(it, w) } || b.any { matches(it, w) } }
+      ln((n + 1) / (df + 1)) + 1.0
+    }
+    val total = weight.values.sum()
+    return passages.indices.map { k ->
+      val (head, body) = split[k]
       var score = 0.0
+      var covered = 0.0
       for (w in q) {
-        if (head.any { matches(it, w) }) score += 2.0
-        val n = body.count { matches(it, w) }
-        if (n > 0) score += 1.0 + minOf(n - 1, 3) * 0.25
+        val inHead = head.any { matches(it, w) }
+        val c = body.count { matches(it, w) }
+        if (inHead) score += 2.0
+        if (c > 0) score += 1.0 + minOf(c - 1, 3) * 0.25
+        if (inHead || c > 0) covered += weight.getValue(w)
       }
-      Hit(p, score / q.size)
-    }.filter { it.score >= 0.5 }.sortedByDescending { it.score }.take(limit)
+      Triple(passages[k], score / q.size, covered / total)
+    }.filter { (_, score, cover) -> score >= 0.5 && cover >= MIN_COVER }
+      .map { (p, score, cover) -> Hit(p, score * cover) }
+      .sortedByDescending { it.score }.take(limit)
   }
+
+  /** Share of the question's weight a passage must cover to count as about the same thing. */
+  private const val MIN_COVER = 0.6
 
   /** Words of 2+ letters, lower-case. Bengali vowel signs stay inside their word. */
   fun words(s: String): List<String> =
@@ -69,6 +91,7 @@ object BookSearch {
   private val SMALL = setOf(
     "কী", "কি", "কেন", "কীভাবে", "কাকে", "বলে", "এবং", "ও", "করে", "হয়", "একটি", "এই", "সেই", "যে", "থেকে",
     "the", "and", "what", "why", "how", "is", "are", "of", "to", "in", "a", "an", "explain", "about",
+    "does", "do", "did", "can", "which", "when", "where", "who", "it", "its", "this", "that", "for", "on", "with", "me", "tell",
     "বুঝিয়ে", "দাও", "ব্যাখ্যা", "করো",
   )
 

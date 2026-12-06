@@ -154,12 +154,19 @@ object LessonText {
     val gathered = mutableListOf<String>()
 
     fun flush(keep: String? = null) {
-      gatherTag?.let { g -> if (gathered.isNotEmpty()) interactive(g, gathered.joinToString(" | "))?.let(parts::add); gatherTag = null; gathered.clear() }
+      gatherTag?.let { g ->
+        // Steps one per line are one sequence; other items one per line are cells of one line.
+        if (gathered.isNotEmpty()) interactive(g, gathered.joinToString(if (g == "ORDER") " → " else " | "))?.let(parts::add)
+        gatherTag = null; gathered.clear()
+      }
       quizQ?.let { q -> quiz((listOf(q) + quizOptions).joinToString(" | "))?.let(parts::add); quizQ = null; quizOptions.clear() }
       if (keep != "POINT" && points.isNotEmpty()) { parts += Part.Points(points.toList()); points.clear() }
       if (keep != "STEP" && steps.isNotEmpty()) { parts += Part.Steps(steps.toList()); steps.clear() }
       if (keep != "PICK" && picks.isNotEmpty()) {
-        if (picks.size >= 2) parts += Part.Pick(picks.take(MAX_PICKS))
+        // A choice must say something when tapped; choices with no note are only a list of names.
+        val told = picks.filter { it.note.isNotBlank() }
+        if (told.size >= 2) parts += Part.Pick(told.take(MAX_PICKS))
+        else if (picks.size >= 2) parts += Part.Points(picks.map { it.label }.take(MAX_PICKS))
         picks.clear()
       }
       if (keep != "ROW" && keep != "TABLE") table?.let { t -> tableOf(t)?.let(parts::add); table = null }
@@ -231,7 +238,10 @@ object LessonText {
           if (c[0].isNotBlank()) picks += PickOption(c[0], r ?: emptyList(), note)
         }
         "REMEMBER" -> { flush(); parts += Part.Remember(body) }
-        "TRY", "PARTICLES", "ORDER", "MATCH", "SORT", "BARS" -> { flush(); interactive(tag, body)?.let(parts::add) }
+        "TRY" -> { flush(); interactive(tag, body)?.let(parts::add) }
+        // A small model often writes one item per line ("ORDER: first", "ORDER: second"): lines of the
+        // same tag in a row are one part, like POINT lines.
+        "PARTICLES", "ORDER", "MATCH", "SORT", "BARS" -> { if (gatherTag != tag) { flush(); gatherTag = tag }; gathered += body }
         "QUIZ" -> {
           flush()
           if ('|' in body) quiz(body)?.let(parts::add) else { quizQ = body; pending = OPTIONS }
@@ -248,9 +258,11 @@ object LessonText {
    * as text, steps as a flow; a broken match, sort or chart is left out rather than shown wrong.
    */
   private fun interactive(tag: String, body: String): Part? = when (tag) {
-    "TRY" -> Interactives.tryOf(body) ?: body.split('|').first().trim().takeIf { '=' in it }?.let { Part.Say(it) }
+    // A broken TRY shows its formula as text only when it is a real formula, never range notes or prose.
+    "TRY" -> Interactives.tryOf(body) ?: body.split('|').first().trim()
+      .takeIf { '=' in it && Formula.parse(it.substringAfter('=')) != null }?.let { Part.Say(it) }
     "PARTICLES" -> Interactives.particles(body)
-    "ORDER" -> Interactives.order(body) ?: arrows(body.replace('|', '→')).takeIf { it.size >= 2 }?.let { Part.Flow(it) }
+    "ORDER" -> Interactives.order(body) ?: arrows(body.replace('|', '→')).let { if (it.size >= 2) Part.Flow(it) else Part.Say(body) }
     "MATCH" -> Interactives.match(body)
     "SORT" -> Interactives.sort(body)
     "BARS" -> Interactives.bars(body)

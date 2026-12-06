@@ -59,7 +59,7 @@ class LessonWriter(private val model: LessonModel, private val store: LessonStor
     try {
       onProgress(Progress(Lesson(req.topic, emptyList()), if (bn) "পাঠের পরিকল্পনা করছে…" else "Planning the lesson…", 0))
       // A whole topic needs no planning call: its pieces are the scenes, in the book's order.
-      val plan = if (req.parts.isNotEmpty()) LessonPrompts.topicPlan(req).let { p ->
+      val plan = (if (req.parts.isNotEmpty()) LessonPrompts.topicPlan(req).let { p ->
         // One short call lets the model choose how each part is best shown; the app's guess stays if it fails.
         if (!model.isReady) p
         else runCatching { LessonPrompts.applyLooks(p, model.write(LessonPrompts.topicLooks(req), LessonPrompts.ROLE, LOOK_TOKENS)) }.getOrDefault(p)
@@ -67,6 +67,7 @@ class LessonWriter(private val model: LessonModel, private val store: LessonStor
       else LessonText.plan(model.write(LessonPrompts.plan(req), LessonPrompts.ROLE, PLAN_TOKENS))
         ?.let { LessonPrompts.atLeast(it, req) }
         ?: LessonPrompts.fallbackPlan(req)
+      ).let(LessonPrompts::lively)
       val title = plan.title.ifBlank { req.topic }
       val scenes = mutableListOf<Scene>()
       val raws = mutableListOf<Pair<String, String>>()
@@ -165,15 +166,20 @@ object LessonPrompts {
 
   internal fun lookOf(text: String, i: Int): String = when {
     text.lines().count { " | " in it } >= 2 -> "TABLE"
+    // A formula written with letters ("I = V/R", "R = R1 + R2"): something to try with sliders.
+    FORMULA.containsMatchIn(text) -> "TRY"
     // A numbered or arrowed sequence: something to put in order.
     text.lines().count { NUMBERED.containsMatchIn(it) } >= 3 || ARROWED.containsMatchIn(text) -> "ORDER"
     '=' in text && text.any { it.isDigit() } -> "STEP"
-    i % 2 == 1 -> "FLOW"
+    // Key words and what they mean suit almost any part of any book.
+    i % 2 == 1 -> "MATCH"
     else -> "POINT"
   }
 
   private val NUMBERED = Regex("""^\s*(?:[0-9০-৯]+[.)]|[ক-ঘ][.)])\s""")
   private val ARROWED = Regex("""(?:->|→).+(?:->|→)""")
+  /** name = name (op) name, in Latin letters as books write formulas: I = V/R, F = m × a, R = R1 + R2. */
+  private val FORMULA = Regex("""(?<![\p{L}\d])[A-Za-z][A-Za-z0-9_]{0,3}\s*=\s*[A-Za-z][A-Za-z0-9_]{0,3}\s*[+\-*/×÷·]\s*[A-Za-z(]""")
 
   /**
    * For a whole topic: which way to show each part. The model sees each part's start and the menu, and
@@ -248,6 +254,24 @@ object LessonPrompts {
 
   private val BY_POSITION = listOf("TABLE", "STEP", "FLOW")
 
+  /**
+   * Makes sure the student gets to do something. A small model mostly picks reading-only pictures, so:
+   * a sequence it chose (FLOW) becomes the same sequence to put in order (ORDER), and a lesson with
+   * nothing to do gets a MATCH (key words and their meanings) in its second scene, which suits any topic.
+   * The self-check at the end stays as it is.
+   */
+  fun lively(plan: Plan): Plan {
+    val body = plan.scenes.size - (if (plan.scenes.size > 1) 1 else 0)
+    if (body < 1) return plan
+    val looks = plan.scenes.mapIndexed { i, s ->
+      if (i >= body) s.look
+      else (s.look.takeIf { it in LessonText.LOOKS } ?: if (i == 0) "POINT" else BY_POSITION[(i - 1) % BY_POSITION.size])
+        .let { if (it == "FLOW") "ORDER" else it }
+    }.toMutableList()
+    if (looks.take(body).none { it in LessonText.INTERACTIVE }) looks[if (body >= 2) 1 else 0] = "MATCH"
+    return plan.copy(scenes = plan.scenes.mapIndexed { i, s -> s.copy(look = looks[i]) })
+  }
+
   fun scene(r: LessonRequest, plan: Plan, i: Int) = buildString {
     val s = plan.scenes[i]
     val kinds = kinds(plan, i)
@@ -262,7 +286,10 @@ object LessonPrompts {
     append("\nRules:\n")
     append("- Every line starts with its tag and a colon, like \"SAY: …\". Never put a tag alone on a line.\n")
     append("- Every fact and number must be correct and match the textbook passage. If you are not sure, leave it out.\n")
-    if ("QUIZ" in kinds) append("- This is the last scene: end it with ONE QUIZ line, question and all options on that same line.\n")
+    if ("QUIZ" in kinds) {
+      append("- This is the last scene: end it with ONE QUIZ line, question and all options on that same line.\n")
+      append("- Put the * on the option that is right according to this lesson. Check it before you write it.\n")
+    }
     append("- Write formulas like H_{2}O and 2n^{2}, without \$ signs. No other text, no markdown, no numbering.\n")
     append(lang(r)).append('\n')
   }
@@ -280,7 +307,7 @@ object LessonPrompts {
     "TRY" to "TRY: answer's name = formula | value = start (min to max) unit | value = start (min to max) unit | answer's unit   (a formula from the text, with + - * / ^ and brackets only; every value it uses gets its own cell, e.g. TRY: area A = l * w | l = 4 (1 to 10) m | w = 3 (1 to 10) m | m^2)",
     "PARTICLES" to "PARTICLES: state = how packed and how fast | state = how packed and how fast   (1 to 4 states; how packed is one of the English words packed, loose, free or mix, and how fast is still, slow, medium or fast, e.g. PARTICLES: A = packed slow | B = loose medium | C = free fast)",
     "ORDER" to "ORDER: first -> second -> third -> fourth   (3 to 6 short steps in the RIGHT order, on one line; the app shuffles them for the student)",
-    "MATCH" to "MATCH: thing = its pair | thing = its pair | thing = its pair   (3 to 5 pairs, on one line)",
+    "MATCH" to "MATCH: thing = its pair | thing = its pair | thing = its pair   (3 to 5 pairs, on one line; every pair must be a TRUE fact: the right side is what the left side means, does or makes, e.g. MATCH: heart = pumps blood | lungs = take in air | stomach = digests food)",
     "SORT" to "SORT: group: item, item, item | group: item, item, item   (2 or 3 groups, 4 to 9 short items in all, each item in exactly one group)",
     "BARS" to "BARS: label = number unit | label = number unit   (2 to 6 real numbers from the text, to compare)",
     "QUIZ" to "QUIZ: question | option | right option* | option   (options split by |, put * right after the one right option, e.g. QUIZ: 2 + 3 = ? | 4 | 5* | 6)",

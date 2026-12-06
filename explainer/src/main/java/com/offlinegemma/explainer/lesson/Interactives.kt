@@ -41,9 +41,7 @@ object Interactives {
     val head = c[0]
     val eq = head.indexOf('=')
     if (eq <= 0) return null
-    val lhs = head.substring(0, eq).trim()
-    val name = NAME_AT_END.find(lhs)?.groupValues?.get(1) ?: return null
-    val label = lhs.removeSuffix(name).trim().trimEnd(':', '-', '—', ',').trim()
+    val (name, label) = nameOf(head.substring(0, eq).trim()) ?: return null
     val formulaText = head.substring(eq + 1).trim()
     val formula = Formula.parse(formulaText) ?: return null
 
@@ -54,6 +52,8 @@ object Interactives {
       if (e < 0) { if (unit.isEmpty()) unit = cell; continue }
       valueOf(cell.substring(0, e).trim(), cell.substring(e + 1).trim())?.let { v -> if (values.none { it.name == v.name }) values += v }
     }
+    // The answer's unit is sometimes written as a value of its own ("I = 1 (1 to 10) A").
+    if (unit.isEmpty()) unit = values.firstOrNull { it.name == name }?.unit.orEmpty()
     // Only the values the formula reads, in the order written; every value it reads must be there.
     val used = values.filter { it.name in formula.names }
     if (used.isEmpty() || used.size > MAX_VALUES) return null
@@ -62,9 +62,19 @@ object Interactives {
     return Part.Try(label, name, formulaText, formula, used, unit)
   }
 
-  private fun valueOf(lhs: String, rhsRaw: String): TryValue? {
+  /**
+   * "ত্বরণ a" -> (a, ত্বরণ); "তুল্য রোধ (R_eq)" -> (R_eq, তুল্য রোধ): the name is the last word, or what
+   * stands in brackets at the end, and the words before it are its label.
+   */
+  private fun nameOf(lhs: String): Pair<String, String>? {
+    val bracket = Regex("""^(.*?)\s*\(\s*([\p{L}\p{M}π][\p{L}\p{M}\p{Nd}_]*)\s*\)\s*$""").matchEntire(lhs)
+    if (bracket != null) return bracket.groupValues[2] to bracket.groupValues[1].trim().trimEnd(':', '-', '—', ',').trim()
     val name = NAME_AT_END.find(lhs)?.groupValues?.get(1) ?: return null
-    val label = lhs.removeSuffix(name).trim().trimEnd(':', '-', ',').trim()
+    return name to lhs.removeSuffix(name).trim().trimEnd(':', '-', '—', ',').trim()
+  }
+
+  private fun valueOf(lhs: String, rhsRaw: String): TryValue? {
+    val (name, label) = nameOf(lhs) ?: return null
     val rhs = LessonText.digits(rhsRaw).replace('−', '-')
     val range = RANGE.find(rhs) ?: return null
     val lo = range.groupValues[1].toDoubleOrNull() ?: return null
@@ -76,6 +86,7 @@ object Interactives {
     val start = (startMatch?.value?.toDoubleOrNull() ?: (min + max) / 2).coerceIn(min, max)
     val unit = (if (startMatch != null) rest.removeRange(startMatch.range) else rest)
       .replace(FILLER, " ").replace(Regex("""\s+"""), " ").trim()
+      .split(' ').distinct().joinToString(" ")   // "Ω Ω" -> "Ω"
     return TryValue(name, label, start, min, max, unit)
   }
 
