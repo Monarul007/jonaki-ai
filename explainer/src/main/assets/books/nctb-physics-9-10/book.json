@@ -1042,8 +1042,129 @@
     270,
     297
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "১০.১ আধান বা চার্জ (Charge)",
+     "page": 272,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১০.২ ঘর্ষণে স্থির বিদ্যুৎ তৈরি (Static Electricity due to Friction)",
+     "page": 274,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১০.৩ বৈদ্যুতিক আবেশ (Electrical Induction)",
+     "page": 275,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "১০.৩.১ তড়িৎবীক্ষণ যন্ত্র (Electroscope)",
+     "page": 278,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "চার্জ আহিতকরণ",
+     "page": 278,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "চার্জের প্রকৃতি বের করা",
+     "page": 278,
+     "block": 7,
+     "level": 2
+    },
+    {
+     "title": "চার্জের আবেশ",
+     "page": 279,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "১০.৪ বৈদ্যুতিক বল (Electric Force)",
+     "page": 279,
+     "block": 5,
+     "level": 1
+    },
+    {
+     "title": "১০.৫ তড়িৎ ক্ষেত্র (Electric Field)",
+     "page": 283,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "১০.৬ তড়িৎ বিভব (Electric Potential)",
+     "page": 287,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১০.৬.১ বিভব পার্থক্য (Potential Difference)",
+     "page": 288,
+     "block": 5,
+     "level": 2
+    },
+    {
+     "title": "১০.৭ ধারক (Capacitor)",
+     "page": 289,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "১০.৮ স্থির বিদ্যুতের ব্যবহার (Uses of Static Electricity)",
+     "page": 291,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১০.৮.১ ফটোকপি",
+     "page": 291,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "১০.৮.২ ভ্যান ডি গ্রাফ মেশিন",
+     "page": 291,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১০.৮.৩ জ্বালানি ট্রাক",
+     "page": 292,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "১০.৮.৪ ইলেকট্রনিকস",
+     "page": 292,
+     "block": 2,
+     "level": 2
+    },
+    {
+     "title": "১০.৮.৫ বজ্রপাত ও বজ্রনিরোধক",
+     "page": 292,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১০.৮.৬ স্থির বৈদ্যুতিক রং স্প্রে",
+     "page": 293,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 295,
+     "block": 0,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 11,
