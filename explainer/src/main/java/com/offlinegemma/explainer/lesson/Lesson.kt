@@ -37,7 +37,36 @@ sealed interface Part {
   data class Quiz(val question: String, val options: List<String>, val answer: Int) : Part
   /** A picture from the book itself (added by the app, never by the model). */
   data class Picture(val path: String, val caption: String) : Part
+
+  // ---- interactive parts: the student does something, for any subject ----
+
+  /**
+   * A formula the student plays with: one slider per value, the answer, and a graph of the answer
+   * against the first value. [formula] is plain arithmetic the app parsed itself (see [Formula]).
+   */
+  data class Try(val label: String, val result: String, val formulaText: String, val formula: Formula, val values: List<TryValue>, val unit: String) : Part
+  /** Moving particles in a box, in 1 to 4 states the student switches between, with a speed control. */
+  data class Particles(val states: List<ParticleState>) : Part
+  /** Steps the student puts in the right order (shown shuffled). */
+  data class Order(val items: List<String>) : Part
+  /** Pairs the student matches: each left item with its right item. */
+  data class Match(val pairs: List<Pair<String, String>>) : Part
+  /** Things the student sorts into groups. */
+  data class Sort(val groups: List<Pair<String, List<String>>>) : Part
+  /** Real numbers compared as bars. */
+  data class Bars(val bars: List<Bar>) : Part
 }
+
+/** One value of a [Part.Try]: its name in the formula, a label, where it starts, its range and unit. */
+data class TryValue(val name: String, val label: String, val start: Double, val min: Double, val max: Double, val unit: String)
+
+/** How particles sit: fixed in place and shaking, close but sliding, far apart and flying, or two kinds mixing. */
+enum class Arrangement { PACKED, LOOSE, FREE, MIX }
+
+/** One state of a [Part.Particles]: its label, arrangement and speed (0 = still, 1 = normal, 3 = very fast). */
+data class ParticleState(val label: String, val arrangement: Arrangement, val speed: Double)
+
+data class Bar(val label: String, val value: Double, val unit: String)
 
 /** What to explain. [source] is the book's own text the lesson must stay true to (may be empty). */
 data class LessonRequest(
@@ -55,6 +84,12 @@ data class LessonRequest(
    * with a self-check, instead of a plan the model makes for one passage.
    */
   val parts: List<TopicPart> = emptyList(),
+  /** Interactive scenes (bundled scene ids) to show in the lesson; they work without the AI model. */
+  val demos: List<String> = emptyList(),
+  /** The lesson blueprint chosen for it (see assets/visual/blueprints.json), or null. */
+  val blueprint: String? = null,
+  /** Starting values for the demos' simulations, "sim_id.param" -> value, already checked. */
+  val demoSettings: Map<String, Double> = emptyMap(),
 ) {
   /** Bengali when the topic or passage is written in Bengali letters. */
   val bengali: Boolean get() = (topic + source + parts.firstOrNull()?.text.orEmpty()).any { it in 'ঀ'..'৿' }

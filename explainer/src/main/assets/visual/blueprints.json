@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "blueprints": [
+    {"id": "concept_intro", "title": "ধারণা পরিচিতি", "steps": [
+      {"id": "analogy", "title": "উপমা"}, {"id": "explanation", "title": "ব্যাখ্যা"},
+      {"id": "visualization", "title": "দেখে বোঝা"}, {"id": "check", "title": "যাচাই"}]},
+    {"id": "experiment", "title": "বৈজ্ঞানিক পরীক্ষা", "steps": [
+      {"id": "setup", "title": "প্রস্তুতি"}, {"id": "initial", "title": "শুরুর অবস্থা"}, {"id": "run", "title": "পরীক্ষা"},
+      {"id": "observe", "title": "পর্যবেক্ষণ"}, {"id": "explain", "title": "ব্যাখ্যা"}]},
+    {"id": "comparison", "title": "তুলনা", "steps": [
+      {"id": "conditions", "title": "দুই অবস্থা"}, {"id": "change", "title": "বদলে দেখো"},
+      {"id": "observe", "title": "পর্যবেক্ষণ"}, {"id": "conclude", "title": "সিদ্ধান্ত"}]},
+    {"id": "problem_solving", "title": "সমস্যা সমাধান", "steps": [
+      {"id": "problem", "title": "সমস্যা"}, {"id": "guided", "title": "ধাপে ধাপে"},
+      {"id": "exercise", "title": "নিজে করো"}, {"id": "feedback", "title": "ফলাফল"}]},
+    {"id": "exploration", "title": "অনুসন্ধান", "steps": [
+      {"id": "explore", "title": "ঘুরে দেখো"}, {"id": "manipulate", "title": "বদলাও"}, {"id": "observe", "title": "লক্ষ করো"},
+      {"id": "predict", "title": "অনুমান"}, {"id": "verify", "title": "মিলিয়ে দেখো"}]}
+  ]
+}

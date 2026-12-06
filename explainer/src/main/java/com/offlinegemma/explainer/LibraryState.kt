@@ -12,6 +12,15 @@ import com.offlinegemma.explainer.lesson.LessonModel
 import com.offlinegemma.explainer.lesson.LessonRequest
 import com.offlinegemma.explainer.lesson.LessonStore
 import com.offlinegemma.explainer.lesson.LessonWriter
+import com.offlinegemma.explainer.lesson.FallbackLesson
+import com.offlinegemma.explainer.lesson.LessonPrompts
+import com.offlinegemma.explainer.lesson.VisualPlan
+import com.offlinegemma.explainer.lesson.VisualTeachingPlanner
+import com.offlinegemma.explainer.visual.VisualEngine
+import com.offlinegemma.explainer.visual.runtime.LearningProgress
+import com.offlinegemma.explainer.visual.runtime.ResourceCoordinator
+import com.offlinegemma.explainer.visual.runtime.SceneEvent
+import androidx.compose.runtime.mutableStateListOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +36,10 @@ import java.io.File
  * library and coming back returns to the same book and page.
  */
 class LibraryState(context: Context) {
+  private val appContext = context.applicationContext
   val books = BookRepository(context.applicationContext.assets)
+  /** The visual engine: interactive scenes that work with or without the AI model. */
+  val visual: VisualEngine by lazy { VisualEngine(appContext) }
   private val lessons = LessonStore(File(context.applicationContext.filesDir, "lessons"))
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -66,6 +78,20 @@ class LibraryState(context: Context) {
     var planned by mutableStateOf(0)
     var error by mutableStateOf<String?>(null)
     var done by mutableStateOf(false)
+    /** Shown above the lesson when it was built without the AI (no model, or the model failed). */
+    var notice by mutableStateOf<String?>(null)
+    /** Questions the student asked during the lesson, with Jonaki's answers. */
+    val followUps = mutableStateListOf<FollowUp>()
+    /** Bumped when the student interrupts: the lesson's scenes pause until the student plays them again. */
+    var interrupts by mutableStateOf(0)
+    val progress = LearningProgress()
+    /** The lesson's running hands-on scenes, by scene id: kept here so scrolling never resets them. */
+    val sessions = HashMap<String, com.offlinegemma.explainer.visual.runtime.SceneSession>()
+  }
+
+  class FollowUp(val question: String) {
+    var answer by mutableStateOf<String?>(null)
+    var failed by mutableStateOf(false)
   }
 
   var lesson by mutableStateOf<LessonRun?>(null)
@@ -92,7 +118,18 @@ class LibraryState(context: Context) {
     place = Place.Lesson(place.let { if (it is Place.Lesson) it.from else it })
     pending.status = if (pending.request.bengali) "বইয়ে খুঁজছে…" else "Looking in the books…"
     job = scope.launch {
-      val req = withContext(Dispatchers.IO) { runCatching { requestFor(q) }.getOrDefault(LessonRequest(q, "")) }
+      val found = withContext(Dispatchers.IO) { runCatching { requestFor(q) }.getOrDefault(LessonRequest(q, "")) }
+      // The planner may pick a visual scene and its starting values; anything it gets wrong is refused
+      // and the app's own choice (the scene anchored to the book section found) is kept.
+      val fallback = VisualPlan("concept_intro", found.demos.firstOrNull())
+      val m = model
+      val plan = if (m != null && m.isReady) {
+        pending.status = if (pending.request.bengali) "দেখানোর উপায় বাছাই করছে…" else "Choosing how to show it…"
+        runCatching { VisualTeachingPlanner(m, visual.scenes, visual.blueprints).plan(q, found.source, fallback) }.getOrDefault(fallback)
+          .also { m.release() }
+      } else fallback
+      lastPlan = plan
+      val req = found.copy(demos = listOfNotNull(plan.sceneId), blueprint = plan.blueprint, demoSettings = plan.settings)
       val run = LessonRun(req)
       lesson = run
       write(run, fresh = false)
@@ -106,12 +143,43 @@ class LibraryState(context: Context) {
     job = null
   }
 
+  /** The planner's last choice, for the developer lab. */
+  var lastPlan: VisualPlan? = null
+    private set
+
+  /**
+   * A question asked in the middle of a lesson. The lesson's scenes pause; the answer is written from the
+   * lesson's own book text; the student resumes the scene with its play button.
+   */
+  fun followUp(question: String) {
+    val run = lesson ?: return
+    val q = question.trim()
+    if (q.isEmpty() || !run.done) return
+    val f = FollowUp(q)
+    run.followUps += f
+    run.interrupts++
+    run.progress.record(run.request.topic, SceneEvent.StudentInterrupted(q))
+    val m = model
+    if (m == null || !m.isReady) { f.failed = true; return }
+    scope.launch {
+      ResourceCoordinator.modelBusy = true
+      try {
+        val text = m.write(LessonPrompts.followUp(run.request, q), LessonPrompts.ROLE, FOLLOW_UP_TOKENS).trim()
+        if (text.isBlank()) f.failed = true else f.answer = text
+      } catch (e: CancellationException) { throw e } catch (e: Exception) { f.failed = true } finally {
+        ResourceCoordinator.modelBusy = false
+        m.release()
+      }
+    }
+  }
+
   private suspend fun write(run: LessonRun, fresh: Boolean) {
     val m = model
     if (m == null) {
-      run.error = if (run.request.bengali) "এই অ্যাপে AI মডেল নেই, তাই পাঠ লেখা যাচ্ছে না।" else "No AI model in this app, so no lesson can be written."
+      fallback(run, if (run.request.bengali) "এই ফোনে AI মডেল চালু নেই, তাই বইয়ের মূল কথা আর হাতে-কলমে পরীক্ষাটি দেখানো হলো।" else "No AI model here, so the book's key points and the hands-on demo are shown.")
       return
     }
+    ResourceCoordinator.modelBusy = true
     try {
       // The model may still be waking up (it loads when the app opens). Wait a little for it.
       var waited = 0
@@ -120,7 +188,7 @@ class LibraryState(context: Context) {
         delay(1000); waited += 1000
       }
       if (!m.isReady) {
-        run.error = if (run.request.bengali) "AI মডেল এখনো চালু হয়নি। একটু পরে আবার চেষ্টা করো।" else "The AI model is not ready yet. Try again in a moment."
+        fallback(run, if (run.request.bengali) "AI মডেল এখনো চালু হয়নি, তাই বইয়ের মূল কথা দেখানো হলো। পরে \"নতুন করে লেখো\" চাপো।" else "The AI model is not ready yet, so the book's key points are shown.")
         return
       }
       val lesson = LessonWriter(m, lessons).write(run.request, fresh) { p ->
@@ -137,8 +205,24 @@ class LibraryState(context: Context) {
       throw e
     } catch (e: Exception) {
       run.status = ""
-      run.error = e.message ?: if (run.request.bengali) "পাঠ লেখা যায়নি।" else "The lesson could not be written."
+      if (!fallback(run, if (run.request.bengali) "AI পাঠটি লিখতে পারেনি, তাই বইয়ের মূল কথা দেখানো হলো।" else "The AI could not write this lesson, so the book's key points are shown.")) {
+        run.error = e.message ?: if (run.request.bengali) "পাঠ লেখা যায়নি।" else "The lesson could not be written."
+      }
+    } finally {
+      ResourceCoordinator.modelBusy = false
     }
+  }
+
+  /** A lesson from the book's own words and the topic's scenes, with no AI. False when there is nothing to show. */
+  private fun fallback(run: LessonRun, notice: String): Boolean {
+    val l = FallbackLesson.build(run.request) ?: return false.also {
+      if (run.request.demos.isNotEmpty()) { run.notice = notice; run.done = true; run.status = "" }
+    }
+    run.lesson = l
+    run.notice = notice
+    run.status = ""
+    run.done = true
+    return true
   }
 
   /** The best book passage for a free question, with the next one for context. */
@@ -151,6 +235,7 @@ class LibraryState(context: Context) {
     val i = passages.indexOf(hit)
     val next = passages.getOrNull(i + 1)?.takeIf { it.page == hit.page || it.heading == hit.heading }
     return LessonRequest(
+      demos = visual.scenes.forTopic(hit.bookId, hit.heading.orEmpty()),
       topic = question,
       source = listOfNotNull(hit.heading, hit.text, next?.text).joinToString("\n"),
       where = "${hit.bookTitle} · পৃষ্ঠা ${com.offlinegemma.explainer.book.Shelf.bn(hit.page)}",
@@ -161,5 +246,6 @@ class LibraryState(context: Context) {
 
   private companion object {
     const val WAKE_WAIT_MS = 120_000
+    const val FOLLOW_UP_TOKENS = 260
   }
 }

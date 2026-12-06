@@ -21,7 +21,7 @@ interface LessonModel {
 /** Finished lessons, kept on the phone so opening the same passage again is instant. */
 class LessonStore(private val dir: File) {
   fun key(r: LessonRequest): String {
-    val md = MessageDigest.getInstance("SHA-1").digest(("v2|${r.topic}|${r.source}" + r.parts.joinToString("") { "|" + it.title + "\n" + it.text }).toByteArray())
+    val md = MessageDigest.getInstance("SHA-1").digest(("v3|${r.topic}|${r.source}" + r.parts.joinToString("") { "|" + it.title + "\n" + it.text }).toByteArray())
     return md.joinToString("") { "%02x".format(it) }
   }
 
@@ -59,7 +59,11 @@ class LessonWriter(private val model: LessonModel, private val store: LessonStor
     try {
       onProgress(Progress(Lesson(req.topic, emptyList()), if (bn) "পাঠের পরিকল্পনা করছে…" else "Planning the lesson…", 0))
       // A whole topic needs no planning call: its pieces are the scenes, in the book's order.
-      val plan = if (req.parts.isNotEmpty()) LessonPrompts.topicPlan(req)
+      val plan = if (req.parts.isNotEmpty()) LessonPrompts.topicPlan(req).let { p ->
+        // One short call lets the model choose how each part is best shown; the app's guess stays if it fails.
+        if (!model.isReady) p
+        else runCatching { LessonPrompts.applyLooks(p, model.write(LessonPrompts.topicLooks(req), LessonPrompts.ROLE, LOOK_TOKENS)) }.getOrDefault(p)
+      }
       else LessonText.plan(model.write(LessonPrompts.plan(req), LessonPrompts.ROLE, PLAN_TOKENS))
         ?.let { LessonPrompts.atLeast(it, req) }
         ?: LessonPrompts.fallbackPlan(req)
@@ -92,6 +96,7 @@ class LessonWriter(private val model: LessonModel, private val store: LessonStor
 
   companion object {
     const val PLAN_TOKENS = 200
+    const val LOOK_TOKENS = 90
     const val SCENE_TOKENS = 480
 
     private const val BN = "০১২৩৪৫৬৭৮৯"
@@ -119,6 +124,17 @@ object LessonPrompts {
       append("The student asks: ").append(r.topic).append('\n')
       append("No textbook passage was found, so use only facts you are sure of.\n")
     }
+  }
+
+  /** A question the student asks during a lesson, answered only from the lesson's book text. */
+  fun followUp(r: LessonRequest, question: String) = buildString {
+    append("The student is studying: ").append(r.topic).append('\n')
+    val text = if (r.parts.isNotEmpty()) r.parts.joinToString("\n") { it.title + ": " + it.text.take(SOURCE_CHARS / r.parts.size) } else r.source
+    if (text.isNotBlank()) append("Textbook text:\n\"\"\"\n").append(text.take(SOURCE_CHARS)).append("\n\"\"\"\n")
+    append("The student asks: ").append(question).append('\n')
+    append("Answer in 2 to 4 short sentences, using the textbook text and facts you are sure of. ")
+    append("If the question is not about this, say so kindly in one sentence. No markdown.\n")
+    append(if ((question + text).any { it in 'ঀ'..'৿' }) "Write in Bengali (বাংলা)." else "Write in simple English.")
   }
 
   /** What scene [i] of a topic lesson is given: its own piece, or for the closing check a bit of every piece. */
@@ -149,16 +165,52 @@ object LessonPrompts {
 
   internal fun lookOf(text: String, i: Int): String = when {
     text.lines().count { " | " in it } >= 2 -> "TABLE"
+    // A numbered or arrowed sequence: something to put in order.
+    text.lines().count { NUMBERED.containsMatchIn(it) } >= 3 || ARROWED.containsMatchIn(text) -> "ORDER"
     '=' in text && text.any { it.isDigit() } -> "STEP"
     i % 2 == 1 -> "FLOW"
     else -> "POINT"
   }
 
+  private val NUMBERED = Regex("""^\s*(?:[0-9০-৯]+[.)]|[ক-ঘ][.)])\s""")
+  private val ARROWED = Regex("""(?:->|→).+(?:->|→)""")
+
+  /**
+   * For a whole topic: which way to show each part. The model sees each part's start and the menu, and
+   * answers one line per part. Prefers things the student does; the app checks every answer.
+   */
+  fun topicLooks(r: LessonRequest) = buildString {
+    append("The student is studying the textbook topic: ").append(r.topic).append('\n')
+    append("It has ").append(r.parts.size).append(" parts:\n")
+    r.parts.forEachIndexed { i, p -> append(i + 1).append(". ").append(p.title).append(": ").append(p.text.take(LOOK_PEEK).replace('\n', ' ')).append("…\n") }
+    append("\nFor each part choose the ONE best way to show it:\n")
+    LOOK_HINT.forEach { (tag, hint) -> append("  ").append(tag).append(" = ").append(hint).append('\n') }
+    append("Prefer a way the student can DO something with (TRY, ORDER, MATCH, SORT, PARTICLES, BARS, PICK) when it really fits the part. ")
+    append("Use TRY only for a part with a formula, BARS only for real numbers, PARTICLES only for how particles move or sit. Use each way at most twice.\n")
+    append("Reply ONLY with ").append(r.parts.size).append(" lines like:\nLOOK: 1 | ORDER\n")
+  }
+
+  /** The model's choices ("LOOK: 2 | TRY"), applied to the plan; unknown or missing ones keep the app's guess. */
+  fun applyLooks(plan: Plan, reply: String): Plan {
+    val chosen = mutableMapOf<Int, String>()
+    LOOK_LINE.findAll(LessonText.digits(reply)).forEach { m ->
+      val i = m.groupValues[1].toIntOrNull()?.minus(1) ?: return@forEach
+      val look = m.groupValues[2].uppercase()
+      if (look in LessonText.LOOKS && i in plan.scenes.indices && i !in chosen) chosen[i] = look
+    }
+    if (chosen.isEmpty()) return plan
+    return plan.copy(scenes = plan.scenes.mapIndexed { i, s -> chosen[i]?.let { s.copy(look = it) } ?: s })
+  }
+
+  private val LOOK_LINE = Regex("""(\d+)\s*[|:.)\-]\s*\**([A-Za-z]+)""")
+  private const val LOOK_PEEK = 220
+
   fun plan(r: LessonRequest) = buildString {
     append(context(r)).append('\n')
     append("Plan a short visual lesson that makes this easy to understand, in 3 to 5 scenes. ")
     append("Start with the idea in everyday words, then the key facts, then a worked example or a picture-like model, ")
-    append("and end with a quick self-check question.\n")
+    append("and end with a quick self-check question. Make at least one scene something the student can DO ")
+    append("(TRY, ORDER, MATCH, SORT, PARTICLES, BARS or PICK), when it fits.\n")
     append(lang(r)).append('\n')
     append("Reply ONLY with these lines, nothing else:\n")
     append("LESSON: <the lesson's title>\n")
@@ -174,6 +226,12 @@ object LessonPrompts {
     "FLOW" to "a process or cause and effect",
     "RINGS" to "a centre with dots on rings around it (like electrons in shells)",
     "PICK" to "several examples the student taps to compare, each drawn as rings",
+    "TRY" to "a formula: the student moves sliders for its values and sees the answer and a graph change",
+    "PARTICLES" to "moving particles in a box: how packed they are and how fast they move, in 1 to 4 states",
+    "ORDER" to "steps, stages or events the student puts in the right order",
+    "MATCH" to "pairs the student matches (a word and its meaning, a thing and its job, a cause and its effect)",
+    "SORT" to "things the student sorts into 2 or 3 groups",
+    "BARS" to "real numbers compared as bars",
   )
 
   /**
@@ -219,6 +277,12 @@ object LessonPrompts {
     "RINGS" to "RINGS: name | label=number, label=number   (a centre with that many dots on each ring around it)",
     "PICK" to "PICK: name | label=number, label=number | one short note   (3 to 6 PICK lines: choices the student taps to see each one's rings)",
     "REMEMBER" to "REMEMBER: one thing students often get wrong",
+    "TRY" to "TRY: answer's name = formula | value = start (min to max) unit | value = start (min to max) unit | answer's unit   (a formula from the text, with + - * / ^ and brackets only; every value it uses gets its own cell, e.g. TRY: area A = l * w | l = 4 (1 to 10) m | w = 3 (1 to 10) m | m^2)",
+    "PARTICLES" to "PARTICLES: state = how packed and how fast | state = how packed and how fast   (1 to 4 states; how packed is one of the English words packed, loose, free or mix, and how fast is still, slow, medium or fast, e.g. PARTICLES: A = packed slow | B = loose medium | C = free fast)",
+    "ORDER" to "ORDER: first -> second -> third -> fourth   (3 to 6 short steps in the RIGHT order, on one line; the app shuffles them for the student)",
+    "MATCH" to "MATCH: thing = its pair | thing = its pair | thing = its pair   (3 to 5 pairs, on one line)",
+    "SORT" to "SORT: group: item, item, item | group: item, item, item   (2 or 3 groups, 4 to 9 short items in all, each item in exactly one group)",
+    "BARS" to "BARS: label = number unit | label = number unit   (2 to 6 real numbers from the text, to compare)",
     "QUIZ" to "QUIZ: question | option | right option* | option   (options split by |, put * right after the one right option, e.g. QUIZ: 2 + 3 = ? | 4 | 5* | 6)",
   )
 

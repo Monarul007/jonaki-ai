@@ -77,6 +77,15 @@ import com.offlinegemma.explainer.lesson.Part
 import com.offlinegemma.explainer.lesson.Ring
 import com.offlinegemma.explainer.lesson.Scene
 import kotlinx.coroutines.Dispatchers
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.testTag
+import com.offlinegemma.explainer.visual.dsl.CompileResult
+import com.offlinegemma.explainer.visual.rendering.VisualSceneView
+import com.offlinegemma.explainer.visual.runtime.SceneEvent
+import com.offlinegemma.explainer.visual.runtime.SceneSession
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
@@ -105,6 +114,7 @@ internal fun LessonScreen(state: LibraryState) {
     val lesson = run.lesson
     val scenes = lesson?.scenes.orEmpty()
     val list = rememberLazyListState()
+    CompositionLocalProvider(LocalLessonEvents provides { e -> run.progress.record(run.request.topic, e) }) {
     LazyColumn(
       Modifier.padding(pad).fillMaxSize(),
       state = list,
@@ -112,18 +122,24 @@ internal fun LessonScreen(state: LibraryState) {
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
       item(key = "head") { LessonHead(lesson?.title ?: run.request.topic, run.request.where, bn) }
-      itemsIndexed(scenes, key = { i, _ -> "scene$i" }) { i, s ->
-        // A topic lesson shows each piece's own picture on its scene; a passage lesson, one on the first.
-        val part = run.request.parts.firstOrNull { it.title == s.title }
-        if (run.request.parts.isNotEmpty()) SceneCard(state, i, s, picture = part?.picture, caption = part?.pictureCaption.orEmpty(), bn = bn)
-        else SceneCard(state, i, s, picture = if (i == 0) run.request.picture else null, caption = run.request.pictureCaption, bn = bn)
-      }
+      run.notice?.let { n -> item(key = "notice") { NoticeCard(n) } }
+      // The hands-on scenes come after the first explanation (the blueprint's "see it" step); while no
+      // scene is written yet they come first, so the student can already play with them. Same keys in
+      // both places, so a running scene keeps its state when it moves.
+      val demos = run.request.demos
+      fun demoItems() = demos.forEach { id -> item(key = "demo_$id") { DemoCard(state, run, id) } }
+      if (scenes.isEmpty()) demoItems()
+      itemsIndexed(scenes.take(1), key = { i, _ -> "scene$i" }) { i, s -> SceneItem(state, run, i, s, bn) }
+      if (scenes.isNotEmpty()) demoItems()
+      itemsIndexed(scenes.drop(1), key = { i, _ -> "scene${i + 1}" }) { i, s -> SceneItem(state, run, i + 1, s, bn) }
       if (run.error != null) item(key = "error") { ErrorCard(run.error!!, bn) { state.retry(fresh = true) } }
       else if (!run.done) item(key = "busy") { BusyCard(run.status, scenes.size, run.planned, bn) }
       else item(key = "foot") {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          FollowUps(state, run, bn)
           Text(
-            if (bn) "এই পাঠ AI দিয়ে লেখা। কোনো তথ্যে সন্দেহ হলে বইয়ের সাথে মিলিয়ে নাও।"
+            if (run.notice != null) (if (bn) "এই পাঠ বইয়ের লেখা থেকে নেওয়া।" else "This lesson is taken from the book's text.")
+            else if (bn) "এই পাঠ AI দিয়ে লেখা। কোনো তথ্যে সন্দেহ হলে বইয়ের সাথে মিলিয়ে নাও।"
             else "This lesson was written by AI. If a fact looks wrong, check it against the book.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -137,6 +153,84 @@ internal fun LessonScreen(state: LibraryState) {
         }
       }
     }
+    }
+  }
+}
+
+/** Learning events from inside the lesson (quiz answers) go to the lesson's progress record. */
+internal val LocalLessonEvents = compositionLocalOf<(SceneEvent) -> Unit> { {} }
+
+@Composable
+private fun SceneItem(state: LibraryState, run: LibraryState.LessonRun, i: Int, s: Scene, bn: Boolean) {
+  // A topic lesson shows each piece's own picture on its scene; a passage lesson, one on the first.
+  val part = run.request.parts.firstOrNull { it.title == s.title }
+  if (run.request.parts.isNotEmpty()) SceneCard(state, i, s, picture = part?.picture, caption = part?.pictureCaption.orEmpty(), bn = bn)
+  else SceneCard(state, i, s, picture = if (i == 0) run.request.picture else null, caption = run.request.pictureCaption, bn = bn)
+}
+
+@Composable
+private fun NoticeCard(text: String) {
+  Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(14.dp))
+  }
+}
+
+/** One interactive scene of the lesson, compiled for this phone; works with or without the model. */
+@Composable
+private fun DemoCard(state: LibraryState, run: LibraryState.LessonRun, sceneId: String) {
+  val result = remember(sceneId, run.request.demoSettings) { state.visual.compile(sceneId, run.request.demoSettings) }
+  when (result) {
+    is CompileResult.Ok -> {
+      val bp = state.visual.blueprints[run.request.blueprint ?: result.scene.spec.blueprint]
+      val record: (SceneEvent) -> Unit = { run.progress.record(sceneId, it) }
+      val kept = run.sessions.getOrPut(sceneId) { SceneSession(result.scene, state.visual.simulations, record) }
+      VisualSceneView(kept.scene, state.visual.simulations, bp, onEvent = record, interrupt = run.interrupts, kept = kept)
+    }
+    is CompileResult.Failed -> {
+      android.util.Log.w("DemoCard", "$sceneId refused: ${result.issues.joinToString("; ")}")
+      NoticeCard("এই পরীক্ষাটি এখন দেখানো যাচ্ছে না।")
+    }
+  }
+}
+
+/** Questions during the lesson: the scenes pause, Jonaki answers from the topic's text, play resumes them. */
+@Composable
+private fun FollowUps(state: LibraryState, run: LibraryState.LessonRun, bn: Boolean) {
+  var text by remember(run) { mutableStateOf("") }
+  val waiting = run.followUps.any { it.answer == null && !it.failed }
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    run.followUps.forEach { f ->
+      Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text("❓ ${f.question}", style = MaterialTheme.typography.titleSmall)
+          Text(
+            when {
+              f.answer != null -> f.answer!!
+              f.failed -> if (bn) "এখন উত্তর দেওয়া গেল না (AI চালু নেই)।" else "Could not answer now (the AI is not running)."
+              else -> if (bn) "উত্তর লিখছে…" else "Writing the answer…"
+            },
+            style = MaterialTheme.typography.bodyMedium,
+          )
+          if (f.answer != null && run.request.demos.isNotEmpty()) Text(
+            if (bn) "পরীক্ষাটি থেমে আছে — ▶ চালু করো চাপলে যেখানে ছিল সেখান থেকে চলবে।" else "The demo is paused — press play to go on from where it was.",
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+          )
+        }
+      }
+    }
+    OutlinedTextField(
+      value = text,
+      onValueChange = { text = it },
+      modifier = Modifier.fillMaxWidth().testTag("follow_up_input"),
+      placeholder = { Text(if (bn) "এই বিষয়ে কিছু জানতে চাও? লেখো…" else "Ask anything about this…") },
+      singleLine = false,
+      maxLines = 3,
+    )
+    Button(
+      onClick = { state.followUp(text); text = "" },
+      enabled = text.isNotBlank() && !waiting,
+      modifier = Modifier.align(Alignment.End).testTag("follow_up_send"),
+    ) { Text(if (bn) "প্রশ্ন করো" else "Ask") }
   }
 }
 
@@ -220,6 +314,12 @@ private fun PartView(p: Part, bn: Boolean) {
     is Part.Remember -> RememberView(p.text, bn)
     is Part.Quiz -> QuizView(p, bn)
     is Part.Picture -> Unit
+    is Part.Try -> TryView(p, bn)
+    is Part.Particles -> ParticlesView(p, bn)
+    is Part.Order -> OrderView(p, bn)
+    is Part.Match -> MatchView(p, bn)
+    is Part.Sort -> SortView(p, bn)
+    is Part.Bars -> BarsView(p, bn)
   }
 }
 
@@ -387,6 +487,7 @@ private fun RememberView(text: String, bn: Boolean) {
 @Composable
 private fun QuizView(q: Part.Quiz, bn: Boolean) {
   var picked by remember(q) { mutableIntStateOf(-1) }
+  val emit = LocalLessonEvents.current
   val good = Color(0xFF1B7F3B)
   val bad = MaterialTheme.colorScheme.error
   Column(
@@ -406,7 +507,7 @@ private fun QuizView(q: Part.Quiz, bn: Boolean) {
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(if (shown && (i == q.answer || i == picked)) 2.dp else 1.dp, color),
         color = if (shown && i == q.answer) good.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().clickable(enabled = !shown) { picked = i },
+        modifier = Modifier.fillMaxWidth().clickable(enabled = !shown) { picked = i; emit(SceneEvent.AnswerSubmitted(q.question, q.options[i], i == q.answer)) },
       ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
           Text(styled(o), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))

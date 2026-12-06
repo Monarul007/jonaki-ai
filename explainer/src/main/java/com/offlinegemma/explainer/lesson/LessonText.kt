@@ -15,10 +15,17 @@ object LessonText {
   private const val MAX_PICKS = 8
 
   /** The picture types a scene can be built around (a plan may pick one per scene). */
-  val LOOKS = listOf("POINT", "TABLE", "STEP", "FLOW", "RINGS", "PICK")
+  val LOOKS = listOf("POINT", "TABLE", "STEP", "FLOW", "RINGS", "PICK", "TRY", "PARTICLES", "ORDER", "MATCH", "SORT", "BARS")
+
+  /** The looks the student does something with (see [Interactives]). */
+  val INTERACTIVE = setOf("TRY", "PARTICLES", "ORDER", "MATCH", "SORT", "BARS", "PICK")
+
+  /** Interactive tags whose items may come on the lines under a bare tag, one per line. */
+  private val GATHERED = setOf("PARTICLES", "ORDER", "MATCH", "SORT", "BARS")
 
   private val TAGS = setOf(
     "LESSON", "SCENE", "TITLE", "SAY", "POINT", "TABLE", "ROW", "STEP", "FLOW", "RINGS", "PICK", "REMEMBER", "QUIZ",
+    "TRY", "PARTICLES", "ORDER", "MATCH", "SORT", "BARS",
   )
 
   /** "**POINT**: x", "- point - x", "Point：x" -> ("POINT", "x"). Null when the line has no known tag. */
@@ -142,8 +149,12 @@ object LessonText {
     // A quiz written over several lines: the question, then one option per line.
     var quizQ: String? = null
     val quizOptions = mutableListOf<String>()
+    // An interactive tag alone on its line, with its items on the lines under it.
+    var gatherTag: String? = null
+    val gathered = mutableListOf<String>()
 
     fun flush(keep: String? = null) {
+      gatherTag?.let { g -> if (gathered.isNotEmpty()) interactive(g, gathered.joinToString(" | "))?.let(parts::add); gatherTag = null; gathered.clear() }
       quizQ?.let { q -> quiz((listOf(q) + quizOptions).joinToString(" | "))?.let(parts::add); quizQ = null; quizOptions.clear() }
       if (keep != "POINT" && points.isNotEmpty()) { parts += Part.Points(points.toList()); points.clear() }
       if (keep != "STEP" && steps.isNotEmpty()) { parts += Part.Steps(steps.toList()); steps.clear() }
@@ -177,6 +188,7 @@ object LessonText {
           p == "TABLE" -> { t = "TABLE" to line; pending = "ROW" }
           p == "FLOW" -> { if (allowed("FLOW")) { flush(); flow += arrows(line) }; continue }
           p == OPTIONS -> { quizOptions += line; continue }
+          p in GATHERED -> { if (allowed(p)) { if (gatherTag != p) { flush(); gatherTag = p }; gathered += line }; continue }
           else -> t = p to line
         }
       }
@@ -219,6 +231,7 @@ object LessonText {
           if (c[0].isNotBlank()) picks += PickOption(c[0], r ?: emptyList(), note)
         }
         "REMEMBER" -> { flush(); parts += Part.Remember(body) }
+        "TRY", "PARTICLES", "ORDER", "MATCH", "SORT", "BARS" -> { flush(); interactive(tag, body)?.let(parts::add) }
         "QUIZ" -> {
           flush()
           if ('|' in body) quiz(body)?.let(parts::add) else { quizQ = body; pending = OPTIONS }
@@ -228,6 +241,20 @@ object LessonText {
     flush()
     endFlow(flow, parts)
     return Scene(sceneTitle, parts)
+  }
+
+  /**
+   * An interactive line, checked. When it does not add up, what still makes sense is kept: a formula
+   * as text, steps as a flow; a broken match, sort or chart is left out rather than shown wrong.
+   */
+  private fun interactive(tag: String, body: String): Part? = when (tag) {
+    "TRY" -> Interactives.tryOf(body) ?: body.split('|').first().trim().takeIf { '=' in it }?.let { Part.Say(it) }
+    "PARTICLES" -> Interactives.particles(body)
+    "ORDER" -> Interactives.order(body) ?: arrows(body.replace('|', '→')).takeIf { it.size >= 2 }?.let { Part.Flow(it) }
+    "MATCH" -> Interactives.match(body)
+    "SORT" -> Interactives.sort(body)
+    "BARS" -> Interactives.bars(body)
+    else -> null
   }
 
   /** "Scene 2: ", "দৃশ্য ২ - " before an echoed scene title. */

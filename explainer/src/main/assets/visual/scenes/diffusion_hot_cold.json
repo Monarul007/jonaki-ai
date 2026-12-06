@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "scene_id": "chemistry.diffusion.hot_cold",
+  "title": "ঠান্ডা আর গরম পানিতে KMnO₄ এর ব্যাপন",
+  "domain": "chemistry",
+  "anchors": ["nctb-chemistry-9-10:২.৩"],
+  "blueprint": "comparison",
+  "components": [
+    {"id": "beaker_cold", "type": "beaker", "properties": {"liquid_level": 0.8, "label": "ঠান্ডা পানি"}},
+    {"id": "dots_cold", "type": "solute_particles", "properties": {"container": "beaker_cold", "substance": "KMnO₄", "color": "pink"}},
+    {"id": "beaker_hot", "type": "beaker", "properties": {"liquid_level": 0.8, "label": "গরম পানি"}},
+    {"id": "dots_hot", "type": "solute_particles", "properties": {"container": "beaker_hot", "substance": "KMnO₄", "color": "pink"}},
+    {"id": "play", "type": "play_pause", "properties": {"targets": ["sim_cold", "sim_hot"]}},
+    {"id": "again", "type": "reset", "properties": {"targets": ["sim_cold", "sim_hot"]}},
+    {"id": "temp_cold", "type": "slider", "properties": {"target": "sim_cold", "param": "temperature_k", "label": "বাম বিকারের তাপমাত্রা", "display": "celsius"}},
+    {"id": "temp_hot", "type": "slider", "properties": {"target": "sim_hot", "param": "temperature_k", "label": "ডান বিকারের তাপমাত্রা", "display": "celsius"}},
+    {"id": "note_hot", "type": "annotation", "properties": {"target": "beaker_hot", "text": "গরম পানিতে কণাগুলো দ্রুত ছড়িয়ে পড়ে সমগ্র পানিকে গোলাপি করে।"}},
+    {"id": "model_note", "type": "text_label", "properties": {"text": "সরল শিক্ষামূলক মডেল: সময় অনেক দ্রুত দেখানো হয়েছে, তবে ঠান্ডা ও গরম পানির তুলনাটি সঠিক অনুপাতে।", "style": "note"}}
+  ],
+  "simulations": [
+    {"id": "sim_cold", "type": "diffusion", "preset": "diffusion.kmno4.cold_water", "view": "dots_cold", "seed": 11},
+    {"id": "sim_hot", "type": "diffusion", "preset": "diffusion.kmno4.hot_water", "view": "dots_hot", "seed": 11}
+  ],
+  "interactions": [
+    {"component": "play", "event": "play"},
+    {"component": "play", "event": "pause"},
+    {"component": "again", "event": "reset"},
+    {"component": "temp_cold", "event": "property_changed"},
+    {"component": "temp_hot", "event": "property_changed"}
+  ],
+  "narration": [
+    "দুটি বিকারে একই পরিমাণ পানি, তলায় সামান্য পটাশিয়াম পারম্যাঙ্গানেট (KMnO₄)।",
+    "চালু করো: গোলাপি কণাগুলো উচ্চ ঘনমাত্রার স্থান থেকে নিম্ন ঘনমাত্রার স্থানের দিকে নিজে নিজেই ছড়িয়ে পড়ে — এটিই ব্যাপন।",
+    "দেখো, গরম পানিতে রং আগে সব জায়গায় পৌঁছায়। তাপমাত্রা বদলে নিজে পরীক্ষা করো।"
+  ]
+}

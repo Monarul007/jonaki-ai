@@ -217,7 +217,8 @@ private fun ReaderBody(state: LibraryState, l: Loaded, at: Place.Reader, modifie
           // Back from the lesson returns to this very passage.
           val first = items[sel.from]
           state.place = at.copy(page = first.page, block = first.index)
-          state.explain(explainRequest(l, sel))
+          val demos = state.visual.scenes.forTopic(l.book.info.id, sel.title)
+          state.explain(explainRequest(l, sel).copy(demos = demos, blueprint = demos.firstOrNull()?.let { state.visual.scenes.spec(it)?.blueprint }))
         }) {
           Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
           Spacer(Modifier.width(6.dp))

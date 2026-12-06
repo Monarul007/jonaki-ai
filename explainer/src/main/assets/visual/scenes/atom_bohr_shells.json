@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "scene_id": "chemistry.atom.bohr_shells",
+  "title": "শক্তিস্তরে ইলেকট্রন বিন্যাস",
+  "domain": "chemistry",
+  "anchors": ["nctb-chemistry-9-10:৩.৬", "nctb-chemistry-9-10:৩.৭"],
+  "blueprint": "exploration",
+  "components": [
+    {"id": "atom", "type": "atom", "properties": {"source": "sim_atom"}},
+    {"id": "pick", "type": "element_picker", "properties": {"target": "sim_atom", "elements": ["C", "O", "Na", "Mg", "Cl", "Ca"]}},
+    {"id": "play", "type": "play_pause", "properties": {"targets": ["sim_atom"]}},
+    {"id": "again", "type": "reset", "properties": {"targets": ["sim_atom"]}},
+    {"id": "model_note", "type": "text_label", "properties": {"text": "এটি সরল বোর-ধাঁচের শিক্ষামূলক মডেল। ইলেকট্রন আসলে এমন নির্দিষ্ট বৃত্তে ঘোরে না।", "style": "note"}}
+  ],
+  "simulations": [
+    {"id": "sim_atom", "type": "electron_shells", "preset": "atom.bohr", "params": {"atomic_number": 11}, "view": "atom"}
+  ],
+  "interactions": [
+    {"component": "pick", "event": "property_changed"},
+    {"component": "play", "event": "play"},
+    {"component": "play", "event": "pause"},
+    {"component": "again", "event": "reset"}
+  ],
+  "narration": [
+    "n তম শক্তিস্তরে সর্বোচ্চ 2n² টি ইলেকট্রন থাকতে পারে: K তে 2, L এ 8, M এ 18।",
+    "কিন্তু ভরাট হওয়ার ক্রম আলাদা: 4s উপস্তর 3d এর আগে ভরে, তাই ক্যালসিয়াম 2, 8, 8, 2।",
+    "একটি মৌল বেছে নাও, তারপর তার প্রতিটি স্তরের ইলেকট্রন গুনে দেখো।"
+  ]
+}
