@@ -119,6 +119,31 @@ python -I -X utf8 tools/book/finalize.py WORK BOOK_ID          # no --partial: e
 Install the debug app on the phone (see AGENTS.md), open drawer → **Library** → the book, and check a few
 chapters: text clean, formulas readable, pictures whole with captions.
 
+Then test **Explain** on two or three sections (one with a formula, one with a table): tap a paragraph →
+**বুঝিয়ে দাও**. Check that the lesson's title is the right section, it has a hands-on card (Try, Match,
+Order, Sort or Bars), and the cards work when tapped. The first lesson takes a while (the AI writes it on
+the phone); later opens come from the saved copy.
+
+## 8. How Explain reads your pages
+
+Explain turns a whole section into a lesson. It reads the page blocks you wrote, so clean structure
+gives better lessons. You never write lessons or visuals by hand; the AI makes them for any book.
+
+- **One `h2` = one lesson.** Everything from an `h2` up to the next `h2` is one topic.
+- **Each `h3` = one scene** of that lesson. A short lead-in (under about 120 letters) joins the first
+  `h3`. A very long part is cut into two or three scenes. Wrong heading levels give wrong lessons.
+- **Formulas in `eq` with letters** (`I = V/R`, `R = R_{1} + R_{2}`) let the app offer a **Try** card:
+  sliders for each letter, the answer and a small graph. Write the formula the way the book prints it;
+  the app only uses it when it can work it out safely.
+- **Tables** (`table` with `header: true`) can become a table scene. Keep one fact per cell.
+- **A chain with arrows** in the book's text (`A → B → C`) suggests an **Order** card.
+- **The first figure** in a part is shown with that scene, so keep captions right.
+- The app reads only the structure. Never reword the book or add words to trigger a card: copy the
+  book exactly, as in step 4.
+
+The rules for the interactive cards and hand-made scenes are in `mobile/docs/VISUAL-ENGINE.md`.
+Questions that match no book still get a lesson; the Library search skips weak matches on purpose.
+
 ## Rules that always apply
 
 - Branch: `library-explainer`.
