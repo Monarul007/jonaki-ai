@@ -1174,8 +1174,111 @@
     298,
     328
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "১১.১ বিদ্যুৎপ্রবাহ (Electric Current)",
+     "page": 300,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১১.১.১ তড়িৎ চালক শক্তি এবং বিভব পার্থক্য",
+     "page": 300,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "১১.১.২ পরিবাহী, অপরিবাহী এবং অর্ধপরিবাহী পদার্থ",
+     "page": 302,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১১.১.৩ বিদ্যুৎপ্রবাহের দিক (Direction of Current Flow)",
+     "page": 303,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "১১.২ বিভব পার্থক্য এবং তড়িৎপ্রবাহের মধ্যে সম্পর্ক (Relationship between Potential Difference and Electricity)",
+     "page": 304,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "১১.২.১ ও'মের সূত্র (Ohm’s Law)",
+     "page": 304,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "১১.২.২ রোধ",
+     "page": 306,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "১১.২.৩ বর্তনী বা সার্কিট বিশ্লেষণ (Circuit Analysis)",
+     "page": 309,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "১১.২.৪ তুল্য রোধ: শ্রেণি সংযোগ (Equivalent Resistance: Series Connection)",
+     "page": 314,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "১১.২.৫ তুল্য রোধ: সমান্তরাল বর্তনী সংযোগ (Equivalent Resistance: Parallel Connection)",
+     "page": 315,
+     "block": 10,
+     "level": 2
+    },
+    {
+     "title": "১১.৩ তড়িৎ ক্ষমতা (Electric Power)",
+     "page": 317,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "১১.৪ বিদ্যুৎ সরবরাহ (Electrical Supply)",
+     "page": 319,
+     "block": 1,
+     "level": 1
+    },
+    {
+     "title": "১১.৪.১ তড়িতের সিস্টেম লস (Electric System Loss)",
+     "page": 319,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১১.৪.২ লোডশেডিং (Load Shedding)",
+     "page": 320,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "১১.৫ বিদ্যুতের নিরাপদ ব্যবহার (Safe Use of Electricity)",
+     "page": 320,
+     "block": 4,
+     "level": 1
+    },
+    {
+     "title": "১১.৬ বাসাবাড়িতে তড়িৎ বর্তনীর নকশা (Household Electric Circuit Diagram)",
+     "page": 323,
+     "block": 3,
+     "level": 1
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 326,
+     "block": 0,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 12,
