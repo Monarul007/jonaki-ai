@@ -1288,8 +1288,69 @@
     329,
     345
    ],
-   "ready": false,
-   "topics": []
+   "ready": true,
+   "topics": [
+    {
+     "title": "১২.১ চুম্বক (Magnet)",
+     "page": 331,
+     "block": 0,
+     "level": 1
+    },
+    {
+     "title": "১২.২ বিদ্যুতের চৌম্বক ক্রিয়া (Magnetic Effects of Current)",
+     "page": 331,
+     "block": 4,
+     "level": 1
+    },
+    {
+     "title": "১২.২.১ সলিনয়েড (Solenoid)",
+     "page": 333,
+     "block": 3,
+     "level": 2
+    },
+    {
+     "title": "১২.২.২ তাড়িতচুম্বক (Electromagnet)",
+     "page": 334,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১২.২.৩ তড়িৎপ্রবাহী তারের ওপর চুম্বকের প্রভাব (Effect of a Magnet on a Current Carrying Wire)",
+     "page": 335,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১২.২.৪ ডিসি মোটর (DC Motor)",
+     "page": 336,
+     "block": 4,
+     "level": 2
+    },
+    {
+     "title": "১২.৩ তড়িৎ চুম্বকীয় আবেশ (Electromagnetic Induction)",
+     "page": 338,
+     "block": 2,
+     "level": 1
+    },
+    {
+     "title": "১২.৩.১ জেনারেটর (Generator)",
+     "page": 339,
+     "block": 1,
+     "level": 2
+    },
+    {
+     "title": "১২.৩.২ ট্রান্সফর্মার (Transformer)",
+     "page": 340,
+     "block": 0,
+     "level": 2
+    },
+    {
+     "title": "নমুনা প্রশ্ন",
+     "page": 343,
+     "block": 0,
+     "level": 1
+    }
+   ]
   },
   {
    "n": 13,
