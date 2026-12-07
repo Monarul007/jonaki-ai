@@ -14,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -1446,6 +1447,13 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
           // A sum the model has to set up itself (a word problem) is where a small model invents
           // arithmetic. That is also the case thinking helps, so it is what the gate keys off.
           numericQ = Tutor.looksNumeric(topic, plan.calc)
+          // The planner read the question; the local hint above is a word test. When it says "option
+          // question" and produced no expression, "কত সালে" (which year) is a lookup, not a sum.
+          // Measured: 13.5 s of workedSteps writing JavaScript for a history question, plus a
+          // "calculated" chip on an answer that needed no calculation.
+          val hinted = numericQ
+          numericQ = NumericHint.numeric(hinted, plannerRan = true, choices = choices, expression = plan.calc)
+          if (hinted && !numericQ) AgentTrace.note("PLAN", "not arithmetic: an option question with no expression")
           // A pure calculation is worked out, not looked up. The planner decided this needs
           // arithmetic, so the retrieved prose is not the evidence for it and would only give the
           // model something to copy the final number from.
@@ -1519,7 +1527,19 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
         // answer. It is kept for word problems, where the model has to build the set-up itself and
         // that set-up is what a small model gets wrong.
         // No hidden thinking when the calculator already did the arithmetic: that is what thinking was for.
-        var thinkNow = numericQ && turnTools.think && !voice && planForCalc == null && calcNote.isBlank()
+        // Nor when the sources are already in hand (reading is not reasoning), for a multiple-choice
+        // question (the choice cap is shared with the reasoning tokens), or for a spoken turn.
+        // Measured failure: a sourced NTRCA/BCS option question with thinking on ran ~296 s and came
+        // back as an 89-character stub; the same turn without thinking is the normal tens of seconds.
+        var thinkNow = ThinkingPlan.wanted(
+          numeric = numericQ,
+          enabled = turnTools.think,
+          voice = voice,
+          computed = planForCalc != null,
+          calcNote = calcNote,
+          sourcesInHand = webBlock.isNotBlank() || bindingKey != null,
+          choices = choices,
+        )
         // A study passage that IS the answer settles the question: do not also hand the model a pile of
         // web text that may disagree. Measured: the pack said "উত্তর: যশোর" and was listed first, the
         // web block was 3x longer, and the answer came back "ঝিনাইদহ… [4]". Instructions about which
@@ -2199,6 +2219,51 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
             text = (if (bengaliAnswer) "**ফোনের ক্যালকুলেটরে হিসাব করা ফল: $worked**\n\nধাপগুলো:\n"
             else "**Worked out by the phone's calculator: $worked**\n\nThe steps:\n") + lastWorkedSteps,
           )
+        }
+        // The model often appends the source list the prompt told it not to write ("Source: … — https://…").
+        // The app already lists the sources under the answer, so a trailing footer is junk on screen.
+        // One mechanical repair here covers every answer path; no model round is spent on it.
+        val tidyQuestion = pageQuestion.ifBlank { topic ?: asked }
+        if (!testCode) update(answerId) { line ->
+          val tidy = AnswerTidy.stripTrailingSources(line.text, tidyQuestion)
+          if (tidy == line.text) line else {
+            Log.i("ChatController", "tidy: dropped ${line.text.length - tidy.length} chars of source junk")
+            AgentTrace.note("TIDY", "removed the trailing source lines")
+            line.copy(text = tidy)
+          }
+        }
+        // An answer that reaches the output ceiling just stops, mid-word, and nothing says so. One
+        // bounded continuation asks for the rest; the model may also reply DONE, which means the
+        // answer was complete and only looked unfinished (a Bengali sentence without a danda).
+        if (!testCode && !voice && bindingKey == null) {
+          val before = lineOf(answerId)?.text.orEmpty()
+          if (AnswerTidy.looksCutShort(before)) {
+            status = "Finishing the answer…"
+            AgentTrace.note("CUT", "answer stopped mid-sentence (${before.length}ch); asking for the rest")
+            // Cancellation (the Stop button) must pass through: swallowing it would keep writing
+            // into an answer the student already stopped.
+            val raw = try {
+              kotlinx.coroutines.withTimeout(CONTINUE_TIMEOUT_MS) {
+                gemma.send(AnswerTidy.CONTINUE_RULE, maxTokens = CONTINUE_MAX_OUTPUT).toList().joinToString("")
+              }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+              throw e
+            } catch (e: Exception) {
+              Log.w("ChatController", "continuation failed", e)
+              ""
+            }
+            val more = raw.trim()
+            status = null
+            val alreadyDone = more.length < 60 && more.uppercase().startsWith(AnswerTidy.DONE)
+            if (more.isNotBlank() && !alreadyDone) {
+              val merged = AnswerTidy.joinContinuation(before, if (bengaliAnswer) keepBengali(more) else more)
+              val tidy = AnswerTidy.stripTrailingSources(merged, tidyQuestion)
+              if (tidy.length > before.length) {
+                Log.i("ChatController", "continuation: +${tidy.length - before.length} chars")
+                update(answerId) { it.copy(text = tidy) }
+              }
+            }
+          }
         }
         if (!testCode) update(answerId) {
           // Never leave an empty bubble: a last-resort message is better than silence.
@@ -3390,6 +3455,14 @@ class ChatController(private val app: Application, val gemma: GemmaEngine, val s
      * still ~55 s of worst case and normally the answer finishes in a tenth of it.
      */
     const val ANSWER_KEY_MAX_OUTPUT = 200
+
+    /**
+     * One completion round when the model stopped mid-sentence at the output ceiling. The answer
+     * already on screen is the context, so this only has to write the rest; anything longer is a
+     * restatement of what the student has already read.
+     */
+    const val CONTINUE_MAX_OUTPUT = 512
+    const val CONTINUE_TIMEOUT_MS = 120_000L
     /** Passages searched for one photo question's answer key. */
     const val KEY_PASSAGES = 6
     /** Numbered questions on a photo checked against the answer keys. */
